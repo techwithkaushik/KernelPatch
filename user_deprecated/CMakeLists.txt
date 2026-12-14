@@ -7,8 +7,11 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c11")
 
 if(ANDROID)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DANDROID")    
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DANDROID")    
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DANDROID")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DANDROID")
+    # Android bionic does not provide glibc's <error.h>; the legacy CLI uses
+    # only error(), so provide a small compatible implementation for NDK builds.
+    include_directories("${CMAKE_CURRENT_SOURCE_DIR}/android/compat")
 endif()
 
 set(SRCS 
