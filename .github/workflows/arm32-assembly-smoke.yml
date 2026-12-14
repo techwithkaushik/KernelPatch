@@ -211,6 +211,11 @@ jobs:
             -o image_format_test
           ./image_format_test
 
+      - name: Inspect uploaded cattail Android boot image (read-only)
+        run: |
+          set -euxo pipefail
+          python3 tools/tests/inspect_android_bootimg.py arm32/boot_cattail.img
+
       - name: Build kptools host utility (ARM32 architecture flag validation)
         run: |
           set -euxo pipefail
