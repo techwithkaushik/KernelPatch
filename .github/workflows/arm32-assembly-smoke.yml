@@ -112,6 +112,15 @@ jobs:
           arm-none-eabi-readelf -h mmu_arm32.o | grep -E "ELF32|ARM"
           arm-none-eabi-nm -u mmu_arm32.o
 
+      - name: Verify ARM32 setup/start structure ABI
+        run: |
+          set -euxo pipefail
+          arm-none-eabi-gcc -std=gnu11 -march=armv7-a -marm -mfloat-abi=soft \\
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \\
+            -Ikernel/include -Ikernel/base -Ikernel \\
+            -c kernel/arch/arm/tests/abi_layout_test.c -o abi_layout_arm32.o
+          arm-none-eabi-readelf -h abi_layout_arm32.o | grep -E "ELF32|ARM"
+
       - name: Compile and test ARM32 branch relocation and trampoline building
         run: |
           set -euxo pipefail
