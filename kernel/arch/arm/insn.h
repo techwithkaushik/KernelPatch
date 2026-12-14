@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+#define ARM32_RELOC_MAX_INSNS 64u
+
 enum arm32_insn_status {
     ARM32_INSN_OK = 0,
     ARM32_INSN_NOT_BRANCH = 1,
@@ -12,6 +14,7 @@ enum arm32_insn_status {
     ARM32_INSN_BRANCH_OUT_OF_RANGE = -3,
     ARM32_INSN_BRANCH_IN_STOLEN_RANGE = -4,
     ARM32_INSN_NO_SPACE = -5,
+    ARM32_INSN_TOO_MANY_INSNS = -6,
 };
 
 enum arm32_instruction_set {
@@ -48,5 +51,15 @@ int arm32_relocate_branch(uint32_t original_address, uint32_t destination_addres
                           enum arm32_instruction_set isa,
                           const uint8_t *original, uint8_t *output,
                           uint32_t output_capacity, uint8_t *output_length);
+
+/* Relocate a complete, bounded instruction block. Supported instructions keep
+ * their original size; internal branches are remapped only when their target
+ * is an instruction boundary. No jump-back, veneers, or literal pools are
+ * emitted. input_length must end exactly on an instruction boundary. */
+int arm32_relocate_block(uint32_t original_address, uint32_t destination_address,
+                         enum arm32_instruction_set isa,
+                         const uint8_t *input, uint32_t input_length,
+                         uint8_t *output, uint32_t output_capacity,
+                         uint32_t *output_length);
 
 #endif
