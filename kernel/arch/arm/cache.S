@@ -127,23 +127,31 @@ kp_arm32_flush_icache_range:
 .type flush_cache_all, %function
 flush_cache_all:
     push    {r4-r11, lr}
-    mrc     p15, 1, r0, c0, c0, 1      /* CLIDR */
-    ubfx    r1, r0, #24, #3            /* LoC: levels of coherency */
+    mrc     p15, 1, r4, c0, c0, 1      /* CLIDR */
+    ubfx    r1, r4, #24, #3            /* LoC: levels of coherency */
     mov     r2, #0                     /* cache level */
 
 1:
     cmp     r2, r1
     bhs     6f
 
+    add     r5, r2, r2, lsl #1         /* CLIDR cache type shift: level * 3 */
+    lsr     r6, r4, r5
+    and     r6, r6, #7                /* cache type */
+    cmp     r6, #2                    /* data, separate or unified cache? */
+    blo     5f
+    cmp     r6, #4
+    bhi     5f
+
     lsl     r3, r2, #1                 /* CSSELR: data/unified, level */
     mcr     p15, 2, r3, c0, c0, 0
     isb
-    mrc     p15, 1, r4, c0, c0, 0      /* CCSIDR */
+    mrc     p15, 1, r12, c0, c0, 0     /* CCSIDR */
 
-    and     r5, r4, #7
+    and     r5, r12, #7
     add     r5, r5, #4                 /* line shift */
-    ubfx    r6, r4, #3, #10            /* ways - 1 */
-    ubfx    r7, r4, #13, #15           /* sets - 1 */
+    ubfx    r6, r12, #3, #10           /* ways - 1 */
+    ubfx    r7, r12, #13, #15          /* sets - 1 */
     clz     r8, r6                     /* way shift */
 
     mov     r9, r7
@@ -160,6 +168,7 @@ flush_cache_all:
     subs    r9, r9, #1
     bge     2b
 
+5:
     add     r2, r2, #1
     b       1b
 
