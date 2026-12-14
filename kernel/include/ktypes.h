@@ -5,7 +5,11 @@
 #include <compiler.h>
 #include <stdbool.h>
 
+#if defined(CONFIG_ARM32)
+#define BITS_PER_LONG 32
+#else
 #define BITS_PER_LONG 64
+#endif
 #define BITS_PER_LONG_LONG 64
 
 #define __bitwise
@@ -181,7 +185,7 @@ typedef struct
 
 typedef struct
 {
-    long counter;
+    int64_t counter;
 } atomic64_t;
 
 struct list_head
