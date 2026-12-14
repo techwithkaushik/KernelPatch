@@ -30,3 +30,23 @@ AAPCS32 transit stubs, function-pointer hooks, safe text patching, ARMv7
 bootstrap/linker integration, runtime page-table mapping, and KPM/tool ABI
 support remain outstanding. CI smoke tests do not mean an ARM32 `kpimg` can
 be built or booted.
+
+## Isolated backend compile check
+
+The ARMv7 backend can be cross-compiled independently of the still
+AArch64-specific payload bootstrap and linker script. From the repository root:
+
+```sh
+make -C kernel arm32-backend-check TARGET_COMPILE=arm-linux-gnueabihf-
+```
+
+This compiles the ARM32 MMU snapshot, page-table walker, instruction decoder
+and relocator, patch encoder, cache routines, AAPCS32 setjmp/longjmp, and a
+compile-only translation unit that instantiates the 32-bit and 64-bit atomic
+operations. Objects are isolated under `kernel/.arm32obj`.
+
+A successful check is **not** an ARM32 `kpimg` build. The current
+`kernel/base/setup1.S`, `kernel/base/map.c`, `kernel/base/map1.S`,
+`kernel/base/cache.S`, and `kernel/kpimg.lds` still contain AArch64-specific
+bootstrap, system-register, or linker assumptions. They must receive dedicated
+AArch32 implementations before the full payload can be enabled.
