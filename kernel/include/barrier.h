@@ -24,6 +24,29 @@
         __v;                      \
     })
 
+#elif defined(CONFIG_ARM32)
+
+/* ARMv7-A has no AArch64 LDAR/STLR instructions: use DMB + normal access. */
+#define mb() asm volatile("dmb ish" ::: "memory")
+#define wmb() asm volatile("dmb ishst" ::: "memory")
+#define rmb() asm volatile("dmb ish" ::: "memory")
+#define smp_mb() mb()
+#define smp_wmb() wmb()
+#define smp_rmb() rmb()
+
+#define smp_store_release(p, v) \
+    do {                        \
+        smp_mb();               \
+        *(p) = (v);             \
+    } while (0)
+
+#define smp_load_acquire(p)     \
+    ({                          \
+        typeof(*(p)) __v = *(p);\
+        smp_mb();               \
+        __v;                    \
+    })
+
 #else /* ARM64 */
 
 #define mb() asm volatile("dmb ish" ::: "memory")
@@ -99,6 +122,6 @@
         __u.__val;                                                                      \
     })
 
-#endif /* CONFIG_X86_64 */
+#endif /* architecture selection */
 
 #endif
