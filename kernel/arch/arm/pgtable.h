@@ -68,7 +68,7 @@ static inline int arm32_sd_l1_is_coarse(uint32_t desc)
 #define ARM32_LPAE_DESC_TABLE         0x3ull
 #define ARM32_LPAE_DESC_PAGE          0x3ull
 #define ARM32_LPAE_PA_MASK            0x000000fffffff000ull
-#define ARM32_LPAE_L1_BLOCK_MASK      0x000000c000000000ull
+#define ARM32_LPAE_L1_BLOCK_MASK      0x000000ffc0000000ull
 #define ARM32_LPAE_L2_BLOCK_MASK      0x000000ffffe00000ull
 #define ARM32_LPAE_L3_PAGE_MASK       0x000000fffffff000ull
 
