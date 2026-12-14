@@ -12,8 +12,6 @@ if(ANDROID)
     # Android bionic does not provide glibc's <error.h>; the legacy CLI uses
     # only error(), so provide a small compatible implementation for NDK builds.
     include_directories("${CMAKE_CURRENT_SOURCE_DIR}/android/compat")
-    # scdefs.h consumes the kernel's shared fixed-width and kernel type aliases.
-    include_directories("${CMAKE_CURRENT_SOURCE_DIR}/../kernel/include")
 endif()
 
 set(SRCS 
