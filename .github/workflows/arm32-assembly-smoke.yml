@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: arm32-assembly-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   assemble-armv7:
     runs-on: ubuntu-latest
