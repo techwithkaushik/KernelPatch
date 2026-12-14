@@ -122,7 +122,7 @@ jobs:
             -o insn_decode_test
           ./insn_decode_test
           cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
-            kernel/arch/arm/hook_patch.c kernel/arch/arm/insn_reloc.c \
+            kernel/arch/arm/insn.c kernel/arch/arm/hook_patch.c kernel/arch/arm/insn_reloc.c \
             kernel/arch/arm/tests/hook_patch_test.c \
             -o hook_patch_test
           ./hook_patch_test
