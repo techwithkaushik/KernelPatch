@@ -13,37 +13,46 @@
 static inline unsigned long __xchg(unsigned long value, volatile void *ptr, int size)
 {
     unsigned long old, status;
+
+    /*
+     * xchg() has full-barrier semantics. The exclusive access sequence only
+     * makes the read/modify/write atomic; it does not order surrounding
+     * accesses, so bracket it with DMB on ARMv7.
+     */
+    dmb();
     switch (size) {
     case 1:
-        asm volatile("1: ldrexb %0, [%2]\n"
-                     "   strexb %1, %3, [%2]\n"
-                     "   cmp %1, #0\n"
+        asm volatile("1: ldrexb %0, [%2]\\n"
+                     "   strexb %1, %3, [%2]\\n"
+                     "   cmp %1, #0\\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
                      : "cc", "memory");
-        return old;
+        break;
     case 2:
-        asm volatile("1: ldrexh %0, [%2]\n"
-                     "   strexh %1, %3, [%2]\n"
-                     "   cmp %1, #0\n"
+        asm volatile("1: ldrexh %0, [%2]\\n"
+                     "   strexh %1, %3, [%2]\\n"
+                     "   cmp %1, #0\\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
                      : "cc", "memory");
-        return old;
+        break;
     case 4:
-        asm volatile("1: ldrex %0, [%2]\n"
-                     "   strex %1, %3, [%2]\n"
-                     "   cmp %1, #0\n"
+        asm volatile("1: ldrex %0, [%2]\\n"
+                     "   strex %1, %3, [%2]\\n"
+                     "   cmp %1, #0\\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
                      : "cc", "memory");
-        return old;
+        break;
     default:
         __builtin_trap();
     }
+    dmb();
+    return old;
 }
 
 #define xchg(ptr, value) \
