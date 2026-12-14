@@ -115,4 +115,62 @@ kp_arm32_flush_icache_range:
     bx      lr
 .size kp_arm32_flush_icache_range, .-kp_arm32_flush_icache_range
 
+
+/*
+ * flush_cache_all()
+ *
+ * Clean + invalidate every data/unified cache level by set/way, then
+ * invalidate the instruction cache. CLIDR/CCSIDR are used so the code does
+ * not assume a particular L1/L2 size or associativity.
+ */
+.global flush_cache_all
+.type flush_cache_all, %function
+flush_cache_all:
+    push    {r4-r11, lr}
+    mrc     p15, 1, r0, c0, c0, 1      /* CLIDR */
+    ubfx    r1, r0, #24, #3            /* LoC: levels of coherency */
+    mov     r2, #0                     /* cache level */
+
+1:
+    cmp     r2, r1
+    bhs     6f
+
+    lsl     r3, r2, #1                 /* CSSELR: data/unified, level */
+    mcr     p15, 2, r3, c0, c0, 0
+    isb
+    mrc     p15, 1, r4, c0, c0, 0      /* CCSIDR */
+
+    and     r5, r4, #7
+    add     r5, r5, #4                 /* line shift */
+    ubfx    r6, r4, #3, #10            /* ways - 1 */
+    ubfx    r7, r4, #13, #15           /* sets - 1 */
+    clz     r8, r6                     /* way shift */
+
+    mov     r9, r7
+2:
+    mov     r10, r6
+3:
+    lsl     r11, r10, r8
+    lsl     r12, r9, r5
+    orr     r11, r11, r12
+    orr     r11, r11, r3
+    mcr     p15, 0, r11, c7, c14, 2   /* DCCISW */
+    subs    r10, r10, #1
+    bge     3b
+    subs    r9, r9, #1
+    bge     2b
+
+    add     r2, r2, #1
+    b       1b
+
+6:
+    mov     r0, #0
+    mcr     p15, 2, r0, c0, c0, 0      /* restore L1 data cache selection */
+    dsb     ish
+    mcr     p15, 0, r0, c7, c5, 0      /* ICIALLU */
+    dsb     ish
+    isb
+    pop     {r4-r11, pc}
+.size flush_cache_all, .-flush_cache_all
+
 .section .note.GNU-stack,"",%progbits
