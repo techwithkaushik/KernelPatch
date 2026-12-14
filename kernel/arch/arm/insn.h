@@ -37,38 +37,33 @@ struct arm32_insn_info {
     uint32_t target;
 };
 
-/* Decode only branch forms whose targets can be computed without execution.
- * PC-relative loads/ADR and Thumb-2 wide branches are deliberately rejected
- * until the relocator has an instruction-expansion strategy. */
 int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                         const uint8_t *bytes, struct arm32_insn_info *info);
-
-/* Relocate one supported branch. Thumb targets retain bit 0. Branches into
- * [stolen_start, stolen_end) are rejected until a stolen-instruction map exists.
- * This routine emits no veneers/literal pools and never expands instructions. */
 int arm32_relocate_branch(uint32_t original_address, uint32_t destination_address,
                           uint32_t stolen_start, uint32_t stolen_end,
                           enum arm32_instruction_set isa,
                           const uint8_t *original, uint8_t *output,
                           uint32_t output_capacity, uint8_t *output_length);
-
-/* Relocate a complete, bounded instruction block. Supported instructions keep
- * their original size; internal branches are remapped only when their target
- * is an instruction boundary. No jump-back, veneers, or literal pools are
- * emitted. input_length must end exactly on an instruction boundary. */
 int arm32_relocate_block(uint32_t original_address, uint32_t destination_address,
                          enum arm32_instruction_set isa,
                          const uint8_t *input, uint32_t input_length,
                          uint8_t *output, uint32_t output_capacity,
                          uint32_t *output_length);
-
-/* Encode an absolute A32 or Thumb entry redirect. target_address is a function
- * pointer (bit 0 selects the destination ISA). This only emits patch bytes; it
- * does not determine a safe whole-instruction overwrite length or build a
- * relocated trampoline. */
 int arm32_make_entry_patch(uint32_t site_address, uint32_t target_address,
                            enum arm32_instruction_set isa,
                            uint8_t *output, uint32_t output_capacity,
                            uint32_t *patch_length);
+
+/* Build relocated stolen instructions followed by an absolute jump to the
+ * first untouched instruction. original_address/destination_address are
+ * instruction addresses (bit 0 clear); input_length must be a whole-instruction
+ * span at least as large as the entry patch. This is a byte builder only:
+ * caller still owns executable memory allocation, cache/TLB maintenance,
+ * synchronization, and atomic text installation. */
+int arm32_build_trampoline(uint32_t original_address, uint32_t destination_address,
+                           enum arm32_instruction_set isa,
+                           const uint8_t *input, uint32_t input_length,
+                           uint8_t *output, uint32_t output_capacity,
+                           uint32_t *output_length);
 
 #endif
