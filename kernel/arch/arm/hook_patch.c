@@ -70,8 +70,8 @@ int arm32_build_trampoline(uint32_t original_address, uint32_t destination_addre
         return ARM32_INSN_INVALID;
     *output_length = 0;
 
-    if (original_address > UINT32_MAX - input_length ||
-        destination_address > UINT32_MAX - input_length)
+    if (original_address > 0xFFFFFFFFu - input_length ||
+        destination_address > 0xFFFFFFFFu - input_length)
         return ARM32_INSN_INVALID;
 
     rc = arm32_make_entry_patch(original_address,
@@ -90,13 +90,13 @@ int arm32_build_trampoline(uint32_t original_address, uint32_t destination_addre
     if (rc != ARM32_INSN_OK)
         return rc;
 
-    if (original_address > UINT32_MAX - input_length)
+    if (original_address > 0xFFFFFFFFu - input_length)
         return ARM32_INSN_INVALID;
     resume_address = original_address + input_length;
     if (isa == ARM32_INSN_THUMB)
         resume_address |= 1u;
 
-    if (destination_address > UINT32_MAX - relocated_length)
+    if (destination_address > 0xFFFFFFFFu - relocated_length)
         return ARM32_INSN_INVALID;
     rc = arm32_make_entry_patch(destination_address + relocated_length,
                                 resume_address, isa,
