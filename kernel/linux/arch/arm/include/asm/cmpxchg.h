@@ -7,42 +7,38 @@
 
 /*
  * ARMv7-A exclusive-access primitives. These operate on naturally aligned
- * 1/2/4-byte objects. 64-bit operations are deliberately not exposed here:
- * they require an LDREXD/STREXD pair and 8-byte alignment guarantees.
+ * 1/2/4-byte objects. 64-bit operations use the separate LDREXD/STREXD
+ * implementation in atomic.h and require 8-byte alignment.
  */
 static inline unsigned long __xchg(unsigned long value, volatile void *ptr, int size)
 {
     unsigned long old, status;
 
-    /*
-     * xchg() has full-barrier semantics. The exclusive access sequence only
-     * makes the read/modify/write atomic; it does not order surrounding
-     * accesses, so bracket it with DMB on ARMv7.
-     */
+    /* xchg() has full-barrier semantics on ARM. */
     dmb();
     switch (size) {
     case 1:
-        asm volatile("1: ldrexb %0, [%2]\\n"
-                     "   strexb %1, %3, [%2]\\n"
-                     "   cmp %1, #0\\n"
+        asm volatile("1: ldrexb %0, [%2]\n"
+                     "   strexb %1, %3, [%2]\n"
+                     "   cmp %1, #0\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
                      : "cc", "memory");
         break;
     case 2:
-        asm volatile("1: ldrexh %0, [%2]\\n"
-                     "   strexh %1, %3, [%2]\\n"
-                     "   cmp %1, #0\\n"
+        asm volatile("1: ldrexh %0, [%2]\n"
+                     "   strexh %1, %3, [%2]\n"
+                     "   cmp %1, #0\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
                      : "cc", "memory");
         break;
     case 4:
-        asm volatile("1: ldrex %0, [%2]\\n"
-                     "   strex %1, %3, [%2]\\n"
-                     "   cmp %1, #0\\n"
+        asm volatile("1: ldrex %0, [%2]\n"
+                     "   strex %1, %3, [%2]\n"
+                     "   cmp %1, #0\n"
                      "   bne 1b"
                      : "=&r"(old), "=&r"(status)
                      : "r"(ptr), "r"(value)
@@ -62,6 +58,7 @@ static inline unsigned long __cmpxchg(volatile void *ptr, unsigned long expected
                                       unsigned long desired, int size)
 {
     unsigned long old, status;
+
     switch (size) {
     case 1:
         do {
