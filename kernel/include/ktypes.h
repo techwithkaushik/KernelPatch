@@ -183,7 +183,7 @@ typedef struct
     int counter;
 } atomic_t;
 
-typedef struct
+typedef struct __attribute__((aligned(8)))
 {
     int64_t counter;
 } atomic64_t;
