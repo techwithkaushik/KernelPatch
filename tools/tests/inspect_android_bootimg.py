@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Read-only structural inspection of the checked-in Android boot image."""
+
+import pathlib
+import struct
+import sys
+
+path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "arm32/boot_cattail.img")
+data = path.read_bytes()
+if len(data) < 44 or data[:8] != b"ANDROID!":
+    raise SystemExit(f"invalid Android boot image: {path} ({len(data)} bytes)")
+
+kernel_size = struct.unpack_from("<I", data, 8)[0]
+header_version = struct.unpack_from("<I", data, 40)[0]
+if header_version >= 3:
+    page_size = 4096
+    kernel_offset = 4096
+else:
+    page_size = struct.unpack_from("<I", data, 36)[0]
+    if page_size < 2048 or page_size > 65536 or page_size & (page_size - 1):
+        raise SystemExit(f"invalid legacy boot page_size: {page_size}")
+    kernel_offset = page_size
+
+kernel_end = kernel_offset + kernel_size
+if kernel_size == 0 or kernel_end > len(data):
+    raise SystemExit(
+        f"kernel segment outside image: offset={kernel_offset}, "
+        f"size={kernel_size}, image={len(data)}"
+    )
+
+kernel = data[kernel_offset:kernel_end]
+if len(kernel) >= 0x28 and kernel[0x24:0x28] == bytes((0x18, 0x28, 0x6f, 0x01)):
+    kernel_format = "ARM32-zImage"
+elif len(kernel) >= 0x3c and kernel[0x38:0x3c] == b"ARM\\x64":
+    kernel_format = "ARM64-Image"
+elif kernel.startswith(b"\\x1f\\x8b"):
+    kernel_format = "gzip-stream"
+elif kernel.startswith((b"\\x04\\x22\\x4d\\x18", b"\\x02\\x21\\x4c\\x18")):
+    kernel_format = "LZ4-stream"
+else:
+    kernel_format = "unknown/raw"
+
+print(f"boot_image={path}")
+print(f"image_size={len(data)}")
+print(f"header_version={header_version}")
+print(f"page_size={page_size}")
+print(f"kernel_offset={kernel_offset}")
+print(f"kernel_size={kernel_size}")
+print(f"kernel_format={kernel_format}")
+print(f"kernel_prefix={kernel[:16].hex()}")
+print(f"zimage_magic_at_0x24={kernel[0x24:0x28].hex() if len(kernel) >= 0x28 else 'truncated'}")
