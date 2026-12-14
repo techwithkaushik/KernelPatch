@@ -125,16 +125,16 @@ static inline s64 atomic64_cmpxchg(atomic64_t *v, s64 old, s64 new)
 {
     s64 observed;
     unsigned int status;
-    asm volatile("1: ldrexd %Q0, %R0, [%3]\\n"
-                 "   cmp %Q0, %Q4\\n"
-                 "   cmpeq %R0, %R4\\n"
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
+                 "   cmp %Q0, %Q3\\n"
+                 "   cmpeq %R0, %R3\\n"
                  "   bne 2f\\n"
-                 "   strexd %1, %Q5, %R5, [%3]\\n"
+                 "   strexd %1, %Q4, %R4, [%2]\\n"
                  "   cmp %1, #0\\n"
                  "   bne 1b\\n"
                  "2:"
                  : "=&r"(observed), "=&r"(status)
-                 : "0"(observed), "r"(&v->counter), "r"(old), "r"(new)
+                 : "r"(&v->counter), "r"(old), "r"(new)
                  : "cc", "memory");
     dmb();
     return observed;
