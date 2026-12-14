@@ -11,6 +11,8 @@ on:
       - "kernel/include/barrier.h"
       - "kernel/include/stdint.h"
       - "kernel/include/ktypes.h"
+      - "kernel/include/preset.h"
+      - "tools/**"
       - "kernel/linux/arch/arm/include/asm/atomic.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
   pull_request:
@@ -20,6 +22,8 @@ on:
       - "kernel/linux/arch/arm/**"
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
+      - "kernel/include/preset.h"
+      - "tools/**"
       - ".github/workflows/arm32-assembly-smoke.yml"
   workflow_dispatch:
 
@@ -198,6 +202,16 @@ jobs:
             -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -c cache_api_smoke.c -o cache_api_smoke.o
           arm-none-eabi-readelf -h cache_api_smoke.o | grep -E "ELF32|ARM"
+
+      - name: Build kptools host utility (ARM32 architecture flag validation)
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y cmake zlib1g-dev
+          cp kernel/include/preset.h tools/preset.h
+          cmake -S tools -B tools-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build tools-build --parallel 2
+          test -x tools-build/kptools
 
       - uses: actions/upload-artifact@v4
         with:
