@@ -132,7 +132,7 @@ static inline s64 atomic64_cmpxchg(atomic64_t *v, s64 old, s64 new)
                  "   strexd %1, %Q4, %R4, [%2]\n"
                  "   cmp %1, #0\n"
                  "   bne 1b\n"
-                 "2:"
+                 "2: clrex"
                  : "=&r"(observed), "=&r"(status)
                  : "r"(&v->counter), "r"(old), "r"(new)
                  : "cc", "memory");
