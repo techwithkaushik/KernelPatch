@@ -2,9 +2,9 @@
 /* Verify that the shared on-image structures retain their ABI on AAPCS32. */
 #include <stddef.h>
 #include <stdint.h>
-#include "kernel/include/preset.h"
-#include "kernel/base/setup.h"
-#include "kernel/base/start.h"
+#include <preset.h>
+#include "setup.h"
+#include "start.h"
 
 _Static_assert(sizeof(void *) == 4, "this test must use a 32-bit ABI");
 _Static_assert(_Alignof(uint64_t) == 8, "AAPCS32 double-word alignment");

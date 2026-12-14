@@ -6,7 +6,7 @@
 #ifndef _KP_SETUP_H_
 #define _KP_SETUP_H_
 
-#include "./preset.h"
+#include <preset.h>
 
 #define STACK_SIZE 0x800
 
