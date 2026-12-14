@@ -1,4 +1,5 @@
 name: ARM32 assembly smoke test
+# Includes A32/Thumb branch-decoder host tests and ARMv7 cross-compilation.
 
 on:
   push:
