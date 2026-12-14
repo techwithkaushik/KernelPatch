@@ -15,6 +15,15 @@
 #define EFI_MAGIC_SIG "MZ"
 #define KERNEL_MAGIC "ARM\x64"
 
+#define ARM32_ZIMAGE_MAGIC_OFFSET 0x24
+
+int is_arm32_zimage(const char *img, int32_t imglen)
+{
+    static const unsigned char magic[4] = { 0x18, 0x28, 0x6f, 0x01 };
+    if (!img || imglen < ARM32_ZIMAGE_MAGIC_OFFSET + (int32_t)sizeof(magic)) return 0;
+    return memcmp(img + ARM32_ZIMAGE_MAGIC_OFFSET, magic, sizeof(magic)) == 0;
+}
+
 typedef struct
 {
     union _entry
@@ -56,11 +65,21 @@ typedef struct
 
 int32_t get_kernel_info(kernel_info_t *kinfo, const char *img, int32_t imglen)
 {
+    if (!kinfo || !img) tools_loge_exit("empty kernel image or output info\n");
+    if (is_arm32_zimage(img, imglen)) {
+        tools_loge_exit("ARM32 zImage detected; ARM32 image parsing and patching are not integrated yet\n");
+    }
+    if (imglen < (int32_t)sizeof(arm64_hdr_t)) {
+        tools_loge_exit("kernel image too small for ARM64 Image header: %d bytes\n", imglen);
+    }
+
     kinfo->is_be = 0;
 
     arm64_hdr_t *khdr = (arm64_hdr_t *)img;
-    if (strncmp(khdr->magic, KERNEL_MAGIC, strlen(KERNEL_MAGIC))) {
-        tools_loge_exit("kernel image magic error: %s\n", khdr->magic);
+    if (memcmp(khdr->magic, KERNEL_MAGIC, sizeof(khdr->magic))) {
+        tools_loge_exit("kernel image magic error: %02x %02x %02x %02x\n",
+                        (unsigned char)khdr->magic[0], (unsigned char)khdr->magic[1],
+                        (unsigned char)khdr->magic[2], (unsigned char)khdr->magic[3]);
     }
 
     kinfo->uefi = !strncmp((const char *)khdr->hdr.efi.mz, EFI_MAGIC_SIG, strlen(EFI_MAGIC_SIG));
@@ -115,6 +134,13 @@ int32_t get_kernel_info(kernel_info_t *kinfo, const char *img, int32_t imglen)
 
 int32_t kernel_resize(kernel_info_t *kinfo, char *img, int32_t size)
 {
+    if (!kinfo || !img) tools_loge_exit("empty kernel image or output info\n");
+    if (is_arm32_zimage(img, size)) {
+        tools_loge_exit("refusing to resize ARM32 zImage as an ARM64 Image\n");
+    }
+    if (size < (int32_t)sizeof(arm64_hdr_t)) {
+        tools_loge_exit("kernel image too small to resize ARM64 Image header: %d bytes\n", size);
+    }
     arm64_hdr_t *khdr = (arm64_hdr_t *)img;
     uint64_t ksize = size;
     if (is_be() ^ kinfo->is_be) ksize = u64swp(size);
