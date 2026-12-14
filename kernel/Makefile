@@ -34,13 +34,13 @@ ARM32_CC := $(TARGET_COMPILE)gcc
 ARM32_OBJDIR := .arm32obj
 ARM32_CFLAGS := -Wall -Wextra -fno-builtin -std=gnu11 -nostdinc -g
 ARM32_CFLAGS += -march=armv7-a -marm -mfloat-abi=soft -DCONFIG_ARM32
-ARM32_INCLUDE := -I. -Iinclude -Ipatch/include -Ilinux -Ilinux/include \\
+ARM32_INCLUDE := -I. -Iinclude -Ipatch/include -Ilinux -Ilinux/include \
                  -Ilinux/arch/arm/include -Ilinux/tools/arch/arm64/include
-ARM32_SRCS := arch/arm/mmu.c arch/arm/pgtable_walk.c arch/arm/insn.c \\
-              arch/arm/insn_reloc.c arch/arm/hook_patch.c \\
-              arch/arm/cache.S arch/arm/puff/setjmp.S \\
+ARM32_SRCS := arch/arm/mmu.c arch/arm/pgtable_walk.c arch/arm/insn.c \
+              arch/arm/insn_reloc.c arch/arm/hook_patch.c \
+              arch/arm/cache.S arch/arm/puff/setjmp.S \
               arch/arm/atomic_check.c
-ARM32_OBJS := $(patsubst %.c,$(ARM32_OBJDIR)/%.o,$(filter %.c,$(ARM32_SRCS))) \\
+ARM32_OBJS := $(patsubst %.c,$(ARM32_OBJDIR)/%.o,$(filter %.c,$(ARM32_SRCS))) \
               $(patsubst %.S,$(ARM32_OBJDIR)/%.o,$(filter %.S,$(ARM32_SRCS)))
 
 CFLAGS += -Wall -fno-builtin -std=gnu11 -nostdinc -mgeneral-regs-only -ffixed-x18
