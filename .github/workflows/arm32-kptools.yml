@@ -33,7 +33,7 @@ jobs:
           # the UAPI headers before compiling kptools.
           make -C kernel hdr
           test -s tools/preset.h
-          test -d user/include/uapi
+          test -d user/uapi
 
       - name: Configure armeabi-v7a
         run: |
