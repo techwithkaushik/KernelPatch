@@ -10,6 +10,7 @@ uses the common interfaces under `kernel/include`.
 - `kernel/include/cache.h` and `kernel/include/barrier.h`: shared APIs with ARMv7-specific branches.
 - `puff/setjmp.S`: AAPCS32 context save/restore for the common puff inflater.
 - `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
+- `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks; child table PAs are translated through a caller callback.
 
 The public cache and memory-barrier headers select the ARMv7 instruction
 sequences only when `CONFIG_ARM32` is defined. The ARM64 branches are retained
