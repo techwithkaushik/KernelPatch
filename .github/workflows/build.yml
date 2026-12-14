@@ -98,7 +98,28 @@ jobs:
           cmake --build .
           ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip kptools
           mv kptools kptools-android
-      
+
+      # Build a genuine 32-bit Android executable for armeabi-v7a.
+      # Keep it separate from the upstream ARM64 asset; never rename/copy
+      # the ARM64 binary into an ARM32 package.
+      - name: Build kptools-android-arm32
+        run: |
+          set -euo pipefail
+          NDK=${{ steps.setup-ndk.outputs.ndk-path }}
+          mkdir -p tools/build/android-arm32
+          cmake \
+            -S tools -B tools/build/android-arm32 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_ABI=armeabi-v7a
+          cmake --build tools/build/android-arm32 --parallel
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" tools/build/android-arm32/kptools
+          mv tools/build/android-arm32/kptools tools/build/android-arm32/kptools-android-arm32
+          file tools/build/android-arm32/kptools-android-arm32
+          readelf -h tools/build/android-arm32/kptools-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
+          readelf -l tools/build/android-arm32/kptools-android-arm32 | grep -q 'INTERP'
+
       - name: Build kptools
         run: |
           export ANDROID=1
@@ -164,6 +185,7 @@ jobs:
             kpms/demo-syscallhook/demo-syscallhook.kpm
             kpuser.zip
             tools/build/android/kptools-android
+            tools/build/android-arm32/kptools-android-arm32
             tools/build/kptools-linux
             tools/build/kptools-linux-zig
             tools/build/kptools-mac
