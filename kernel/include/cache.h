@@ -37,11 +37,9 @@ static inline void local_flush_icache_all(void)
 
 static inline void flush_icache_all(void)
 {
-    unsigned long zero = 0;
     asm volatile("dsb ish" ::: "memory");
-    asm volatile("mcr p15, 0, %0, c7, c5, 0" : : "r"(zero) : "memory");
-    asm volatile("dsb ish" ::: "memory");
-    asm volatile("isb" ::: "memory");
+    extern void __arm32_flush_icache_all(void);
+    __arm32_flush_icache_all();
 }
 
 void flush_icache_range(unsigned long start, unsigned long end);
