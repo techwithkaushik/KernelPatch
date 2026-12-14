@@ -4,8 +4,6 @@ on:
   push:
     branches: [arm32-port]
     paths:
-      - "kernel/base/puff/setjmp_arm32.S"
-      - "kernel/base/puff/puff_port.h"
       - "kernel/arch/arm/**"
       - "kernel/include/cache.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
@@ -14,7 +12,9 @@ on:
     paths:
       - "kernel/base/puff/setjmp_arm32.S"
       - "kernel/base/puff/puff_port.h"
-      - "kernel/arm32/**"
+      - "kernel/arch/arm/**"
+      - "kernel/include/cache.h"
+      - "kernel/include/barrier.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
   workflow_dispatch:
 
@@ -51,15 +51,17 @@ jobs:
           set -euxo pipefail
           cat > cache_api_smoke.c <<'EOF'
           #define CONFIG_ARM32 1
-#include "kernel/include/cache.h"
+          #include "kernel/include/cache.h"
+          #include "kernel/include/barrier.h"
           void cache_api_smoke(void *p, unsigned long n)
           {
-              __flush_dcache_area(p, n);
               __flush_dcache_area(p, n);
               flush_icache_range((unsigned long)p,
                                           (unsigned long)p + n);
               flush_icache_all();
               local_flush_icache_all();
+              smp_store_release((unsigned int *)p, (unsigned int)n);
+              (void)smp_load_acquire((unsigned int *)p);
           }
           EOF
           arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
