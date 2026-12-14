@@ -203,6 +203,14 @@ jobs:
             -c cache_api_smoke.c -o cache_api_smoke.o
           arm-none-eabi-readelf -h cache_api_smoke.o | grep -E "ELF32|ARM"
 
+      - name: Detect ARM32 zImage without treating it as ARM64 Image
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -Itools \
+            tools/image.c tools/order.c tools/tests/image_format_test.c \
+            -o image_format_test
+          ./image_format_test
+
       - name: Build kptools host utility (ARM32 architecture flag validation)
         run: |
           set -euxo pipefail
