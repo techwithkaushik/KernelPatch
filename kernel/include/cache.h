@@ -2,6 +2,7 @@
 #define _KP_CACHE_H_
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef CONFIG_X86_64
 
@@ -22,6 +23,29 @@ static inline void __flush_dcache_area(void *addr, size_t len)
 }
 
 void flush_icache_range(unsigned long start, unsigned long end);
+
+#elif defined(CONFIG_ARM32)
+
+/* ARMv7-A backend: same call surface, implemented in kernel/arch/arm/cache.S. */
+static inline void local_flush_icache_all(void)
+{
+    unsigned long zero = 0;
+    asm volatile("mcr p15, 0, %0, c7, c5, 0" : : "r"(zero) : "memory");
+    asm volatile("dsb ish" ::: "memory");
+    asm volatile("isb" ::: "memory");
+}
+
+static inline void flush_icache_all(void)
+{
+    unsigned long zero = 0;
+    asm volatile("dsb ish" ::: "memory");
+    asm volatile("mcr p15, 0, %0, c7, c5, 0" : : "r"(zero) : "memory");
+    asm volatile("dsb ish" ::: "memory");
+    asm volatile("isb" ::: "memory");
+}
+
+void flush_icache_range(unsigned long start, unsigned long end);
+void __flush_dcache_area(void *addr, size_t len);
 
 #else /* ARM64 */
 
@@ -137,6 +161,6 @@ void __dma_flush_range(unsigned long start, unsigned long end);
 void __dma_map_area(unsigned long start, unsigned long size, enum dma_data_direction dir);
 void __dma_unmap_area(unsigned long start, unsigned long size, enum dma_data_direction dir);
 
-#endif /* CONFIG_X86_64 */
+#endif /* architecture selection */
 
 #endif /* _KP_CACHE_H_ */
