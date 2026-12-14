@@ -10,15 +10,15 @@
 .text
 .align 2
 
-.global flush_icache_all
-.type kp_arm32_flush_icache_all, %function
-kp_arm32_flush_icache_all:
+.global __arm32_flush_icache_all
+.type __arm32_flush_icache_all, %function
+__arm32_flush_icache_all:
     mov     r0, #0
     mcr     p15, 0, r0, c7, c5, 0      /* ICIALLU */
     dsb     ish
     isb
     bx      lr
-.size kp_arm32_flush_icache_all, .-kp_arm32_flush_icache_all
+.size __arm32_flush_icache_all, .-__arm32_flush_icache_all
 
 .global __kp_arm32_clean_dcache_area
 .type kp_arm32_clean_dcache_area, %function
@@ -44,8 +44,8 @@ kp_arm32_clean_dcache_area:
 .size kp_arm32_clean_dcache_area, .-kp_arm32_clean_dcache_area
 
 .global __flush_dcache_area
-.type kp_arm32_flush_dcache_area, %function
-kp_arm32_flush_dcache_area:
+.type __flush_dcache_area, %function
+__flush_dcache_area:
     cmp     r1, #0
     bxeq    lr
     add     r1, r0, r1                  /* exclusive end */
@@ -64,11 +64,11 @@ kp_arm32_flush_dcache_area:
 4:
     dsb     ish
     bx      lr
-.size kp_arm32_flush_dcache_area, .-kp_arm32_flush_dcache_area
+.size __flush_dcache_area, .-__flush_dcache_area
 
 .global flush_icache_range
-.type kp_arm32_flush_icache_range, %function
-kp_arm32_flush_icache_range:
+.type flush_icache_range, %function
+flush_icache_range:
     cmp     r1, r0
     bls     8f
     push    {r4, r5, lr}
@@ -113,7 +113,7 @@ kp_arm32_flush_icache_range:
     bx      lr
 8:
     bx      lr
-.size kp_arm32_flush_icache_range, .-kp_arm32_flush_icache_range
+.size flush_icache_range, .-flush_icache_range
 
 
 /*
