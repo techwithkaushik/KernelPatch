@@ -12,7 +12,8 @@ uses the common interfaces under `kernel/include`.
 - `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
 - `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks; child table PAs are translated through a caller callback.
 - `mmu.c` / `mmu.h`: privileged TTBCR/TTBR0/TTBR1 snapshot and safe short-descriptor TTBR selection. LPAE format detection is present, but root selection intentionally returns unsupported until T0SZ/T1SZ and reduced L1-table layouts are implemented.
-- `insn.c` / `insn.h`: conservative A32 B/BL and Thumb-1 B/conditional-B target decoding. PC-relative literal loads/ADR and Thumb-2 wide branches are explicitly rejected; this is a decoder foundation, not yet a trampoline relocator.
+- `insn.c` / `insn.h`: conservative A32 B/BL and Thumb-1 B/conditional-B decoding; A32 BLX-immediate, PC-relative literal loads/ADR, and Thumb-2 wide branches are explicitly rejected.
+- `insn_reloc.c`: bounded single-instruction branch relocation for A32 B/BL and Thumb-1 B/conditional-B. It preserves condition/link fields and rejects out-of-range targets and branches into the overwritten range. It does not yet build a complete trampoline, remap branches between stolen instructions, emit veneers, or relocate PC-relative data accesses.
 
 The public cache and memory-barrier headers select the ARMv7 instruction
 sequences only when `CONFIG_ARM32` is defined. The ARM64 branches are retained
