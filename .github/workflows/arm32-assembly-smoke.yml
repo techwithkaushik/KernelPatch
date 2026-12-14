@@ -6,12 +6,14 @@ on:
     paths:
       - "kernel/base/puff/setjmp_arm32.S"
       - "kernel/base/puff/puff_port.h"
+      - "kernel/arm32/**"
       - ".github/workflows/arm32-assembly-smoke.yml"
   pull_request:
     branches: [main]
     paths:
       - "kernel/base/puff/setjmp_arm32.S"
       - "kernel/base/puff/puff_port.h"
+      - "kernel/arm32/**"
       - ".github/workflows/arm32-assembly-smoke.yml"
   workflow_dispatch:
 
@@ -27,21 +29,49 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi
-      - name: Assemble ARMv7-A setjmp / longjmp
+      - name: Assemble ARMv7-A low-level primitives
         run: |
           set -euxo pipefail
-          arm-none-eabi-gcc \
-            -march=armv7-a -marm -mfloat-abi=soft \
-            -ffreestanding -fno-builtin -c \
-            kernel/base/puff/setjmp_arm32.S \
-            -o setjmp_arm32.o
-          arm-none-eabi-readelf -h setjmp_arm32.o | tee elf-header.txt
-          grep -q "ELF32" elf-header.txt
-          grep -q "ARM" elf-header.txt
-          arm-none-eabi-nm -u setjmp_arm32.o | tee undefined.txt
-          test ! -s undefined.txt
-          arm-none-eabi-objdump -d setjmp_arm32.o
+          COMMON="-march=armv7-a -marm -mfloat-abi=soft -ffreestanding -fno-builtin"
+          arm-none-eabi-gcc $COMMON -c kernel/base/puff/setjmp_arm32.S -o setjmp_arm32.o
+          arm-none-eabi-gcc $COMMON -c kernel/arm32/cache.S -o cache_arm32.o
+
+          for obj in setjmp_arm32.o cache_arm32.o; do
+            arm-none-eabi-readelf -h "$obj" | tee "${obj}.header"
+            grep -q "ELF32" "${obj}.header"
+            grep -q "ARM" "${obj}.header"
+            arm-none-eabi-nm -u "$obj" | tee "${obj}.undefined"
+            test ! -s "${obj}.undefined"
+            arm-none-eabi-objdump -d "$obj" > "${obj}.disassembly"
+          done
+
+      - name: Compile ARM32 cache API header
+        run: |
+          set -euxo pipefail
+          cat > cache_api_smoke.c <<'EOF'
+          #include "kernel/arm32/cache.h"
+          void cache_api_smoke(void *p, unsigned long n)
+          {
+              kp_arm32_clean_dcache_area(p, n);
+              kp_arm32_flush_dcache_area(p, n);
+              kp_arm32_flush_icache_range((unsigned long)p,
+                                          (unsigned long)p + n);
+              kp_arm32_flush_icache_all();
+              kp_arm32_dmb();
+              kp_arm32_dsb();
+              kp_arm32_isb();
+          }
+          EOF
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -c cache_api_smoke.c -o cache_api_smoke.o
+          arm-none-eabi-readelf -h cache_api_smoke.o | grep -E "ELF32|ARM"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: KernelPatch-ARMv7-setjmp-object
-          path: setjmp_arm32.o
+          name: KernelPatch-ARMv7-lowlevel-objects
+          path: |
+            setjmp_arm32.o
+            cache_arm32.o
+            cache_api_smoke.o
+            *.disassembly
