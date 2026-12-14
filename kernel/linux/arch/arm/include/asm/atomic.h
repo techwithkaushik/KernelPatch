@@ -58,9 +58,108 @@ static inline int atomic_cmpxchg(atomic_t *v, int old, int new)
 #define atomic_sub_return_relaxed(i, v) atomic_sub_return((i), (v))
 
 /*
- * atomic64_t is intentionally not implemented in this first ARMv7 layer.
- * Do not silently emulate it with non-atomic 32-bit loads/stores. Add the
- * LDREXD/STREXD implementation together with alignment and SMP tests.
+ * AArch32 atomic64 operations use the ARMv7 exclusive doubleword pair.
+ * The object must be 8-byte aligned; never split this into ordinary 32-bit
+ * accesses because that would tear under concurrent readers/writers.
  */
+#define __KP_ATOMIC64_OP(name, op) \
+static inline void atomic64_##name(s64 value, atomic64_t *v) \
+{ \
+    s64 old; \
+    unsigned int status; \
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
+                 "   " #op " %Q0, %Q0, %Q3\\n" \
+                 "   " #op " %R0, %R0, %R3\\n" \
+                 "   strexd %1, %Q0, %R0, [%2]\\n" \
+                 "   cmp %1, #0\\n" \
+                 "   bne 1b" \
+                 : "=&r"(old), "=&r"(status) \
+                 : "r"(&v->counter), "r"(value) : "cc", "memory"); \
+}
+#define __KP_ATOMIC64_OP_RETURN(name, op) \
+static inline s64 atomic64_##name##_return(s64 value, atomic64_t *v) \
+{ \
+    s64 result; \
+    unsigned int status; \
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
+                 "   adds %Q0, %Q0, %Q3\\n" \
+                 "   adc %R0, %R0, %R3\\n" \
+                 "   strexd %1, %Q0, %R0, [%2]\\n" \
+                 "   cmp %1, #0\\n" \
+                 "   bne 1b" \
+                 : "=&r"(result), "=&r"(status) \
+                 : "r"(&v->counter), "r"(value) : "cc", "memory"); \
+    dmb(); \
+    return result; \
+}
+
+__KP_ATOMIC64_OP(add, adds)
+__KP_ATOMIC64_OP(sub, subs)
+__KP_ATOMIC64_OP_RETURN(add, add)
+__KP_ATOMIC64_OP_RETURN(sub, sub)
+#undef __KP_ATOMIC64_OP
+#undef __KP_ATOMIC64_OP_RETURN
+
+static inline s64 atomic64_read(const atomic64_t *v)
+{
+    s64 value;
+    asm volatile("ldrexd %Q0, %R0, [%1]\\n"
+                 "clrex"
+                 : "=&r"(value) : "r"(&v->counter) : "memory");
+    return value;
+}
+
+static inline void atomic64_set(atomic64_t *v, s64 value)
+{
+    s64 old;
+    unsigned int status;
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
+                 "   strexd %1, %Q3, %R3, [%2]\\n"
+                 "   cmp %1, #0\\n"
+                 "   bne 1b"
+                 : "=&r"(old), "=&r"(status)
+                 : "r"(&v->counter), "r"(value) : "cc", "memory");
+}
+
+static inline s64 atomic64_cmpxchg(atomic64_t *v, s64 old, s64 new)
+{
+    s64 observed;
+    unsigned int status;
+    asm volatile("1: ldrexd %Q0, %R0, [%3]\\n"
+                 "   cmp %Q0, %Q4\\n"
+                 "   cmpeq %R0, %R4\\n"
+                 "   bne 2f\\n"
+                 "   strexd %1, %Q5, %R5, [%3]\\n"
+                 "   cmp %1, #0\\n"
+                 "   bne 1b\\n"
+                 "2:"
+                 : "=&r"(observed), "=&r"(status)
+                 : "0"(observed), "r"(&v->counter), "r"(old), "r"(new)
+                 : "cc", "memory");
+    dmb();
+    return observed;
+}
+
+static inline s64 atomic64_xchg(atomic64_t *v, s64 value)
+{
+    s64 old;
+    unsigned int status;
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
+                 "   strexd %1, %Q3, %R3, [%2]\\n"
+                 "   cmp %1, #0\\n"
+                 "   bne 1b"
+                 : "=&r"(old), "=&r"(status)
+                 : "r"(&v->counter), "r"(value) : "cc", "memory");
+    dmb();
+    return old;
+}
+
+#define atomic64_inc(v) atomic64_add(1, (v))
+#define atomic64_dec(v) atomic64_sub(1, (v))
+#define atomic64_inc_return(v) atomic64_add_return(1, (v))
+#define atomic64_dec_return(v) atomic64_sub_return(1, (v))
+#define atomic64_add_return_relaxed(i, v) atomic64_add_return((i), (v))
+#define atomic64_sub_return_relaxed(i, v) atomic64_sub_return((i), (v))
+
 
 #endif
