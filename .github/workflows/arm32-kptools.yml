@@ -1,0 +1,58 @@
+name: ARM32 Android kptools
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arm32-port
+    paths:
+      - "tools/**"
+      - ".github/workflows/arm32-kptools.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm32-kptools:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r26b
+          add-to-path: true
+
+      - name: Configure armeabi-v7a
+        run: |
+          set -euo pipefail
+          NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
+          cmake \
+            -S tools -B build/kptools-arm32 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_ABI=armeabi-v7a
+
+      - name: Build and verify ELF architecture
+        run: |
+          set -euo pipefail
+          cmake --build build/kptools-arm32 --parallel
+          NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" build/kptools-arm32/kptools
+          mkdir -p dist
+          install -m 0755 build/kptools-arm32/kptools dist/kptools-android-arm32
+          file dist/kptools-android-arm32
+          readelf -h dist/kptools-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
+          readelf -l dist/kptools-android-arm32 | grep -q 'INTERP'
+
+      - name: Upload ARM32 kptools
+        uses: actions/upload-artifact@v4
+        with:
+          name: kptools-android-armeabi-v7a
+          path: dist/kptools-android-arm32
+          if-no-files-found: error
+          retention-days: 30
