@@ -48,6 +48,10 @@ jobs:
             test ! -s "${obj}.undefined"
             arm-none-eabi-objdump -d "$obj" > "${obj}.disassembly"
           done
+          arm-none-eabi-nm -g --defined-only cache_arm32.o | tee cache_arm32.symbols
+          grep -q "flush_cache_all" cache_arm32.symbols
+          grep -q "flush_icache_range" cache_arm32.symbols
+          grep -q "__flush_dcache_area" cache_arm32.symbols
 
       - name: Compile ARM32 cache API header
         run: |
@@ -61,6 +65,7 @@ jobs:
               __flush_dcache_area(p, n);
               flush_icache_range((unsigned long)p,
                                           (unsigned long)p + n);
+              flush_cache_all();
               flush_icache_all();
               local_flush_icache_all();
               smp_store_release((unsigned int *)p, (unsigned int)n);
