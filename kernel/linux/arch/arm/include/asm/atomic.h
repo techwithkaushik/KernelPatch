@@ -67,11 +67,11 @@ static inline void atomic64_##name(s64 value, atomic64_t *v) \
 { \
     s64 old; \
     unsigned int status; \
-    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
-                 "   " #low_op " %Q0, %Q0, %Q3\\n" \
-                 "   " #high_op " %R0, %R0, %R3\\n" \
-                 "   strexd %1, %Q0, %R0, [%2]\\n" \
-                 "   cmp %1, #0\\n" \
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\n" \
+                 "   " #low_op " %Q0, %Q0, %Q3\n" \
+                 "   " #high_op " %R0, %R0, %R3\n" \
+                 "   strexd %1, %Q0, %R0, [%2]\n" \
+                 "   cmp %1, #0\n" \
                  "   bne 1b" \
                  : "=&r"(old), "=&r"(status) \
                  : "r"(&v->counter), "r"(value) : "cc", "memory"); \
@@ -81,11 +81,11 @@ static inline s64 atomic64_##name##_return(s64 value, atomic64_t *v) \
 { \
     s64 result; \
     unsigned int status; \
-    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
-                 "   " #low_op " %Q0, %Q0, %Q3\\n" \
-                 "   " #high_op " %R0, %R0, %R3\\n" \
-                 "   strexd %1, %Q0, %R0, [%2]\\n" \
-                 "   cmp %1, #0\\n" \
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\n" \
+                 "   " #low_op " %Q0, %Q0, %Q3\n" \
+                 "   " #high_op " %R0, %R0, %R3\n" \
+                 "   strexd %1, %Q0, %R0, [%2]\n" \
+                 "   cmp %1, #0\n" \
                  "   bne 1b" \
                  : "=&r"(result), "=&r"(status) \
                  : "r"(&v->counter), "r"(value) : "cc", "memory"); \
@@ -103,7 +103,7 @@ __KP_ATOMIC64_OP_RETURN(sub, subs, sbc)
 static inline s64 atomic64_read(const atomic64_t *v)
 {
     s64 value;
-    asm volatile("ldrexd %Q0, %R0, [%1]\\n"
+    asm volatile("ldrexd %Q0, %R0, [%1]\n"
                  "clrex"
                  : "=&r"(value) : "r"(&v->counter) : "memory");
     return value;
@@ -113,9 +113,9 @@ static inline void atomic64_set(atomic64_t *v, s64 value)
 {
     s64 old;
     unsigned int status;
-    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
-                 "   strexd %1, %Q3, %R3, [%2]\\n"
-                 "   cmp %1, #0\\n"
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\n"
+                 "   strexd %1, %Q3, %R3, [%2]\n"
+                 "   cmp %1, #0\n"
                  "   bne 1b"
                  : "=&r"(old), "=&r"(status)
                  : "r"(&v->counter), "r"(value) : "cc", "memory");
@@ -125,13 +125,13 @@ static inline s64 atomic64_cmpxchg(atomic64_t *v, s64 old, s64 new)
 {
     s64 observed;
     unsigned int status;
-    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
-                 "   cmp %Q0, %Q3\\n"
-                 "   cmpeq %R0, %R3\\n"
-                 "   bne 2f\\n"
-                 "   strexd %1, %Q4, %R4, [%2]\\n"
-                 "   cmp %1, #0\\n"
-                 "   bne 1b\\n"
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\n"
+                 "   cmp %Q0, %Q3\n"
+                 "   cmpeq %R0, %R3\n"
+                 "   bne 2f\n"
+                 "   strexd %1, %Q4, %R4, [%2]\n"
+                 "   cmp %1, #0\n"
+                 "   bne 1b\n"
                  "2:"
                  : "=&r"(observed), "=&r"(status)
                  : "r"(&v->counter), "r"(old), "r"(new)
@@ -144,9 +144,9 @@ static inline s64 atomic64_xchg(atomic64_t *v, s64 value)
 {
     s64 old;
     unsigned int status;
-    asm volatile("1: ldrexd %Q0, %R0, [%2]\\n"
-                 "   strexd %1, %Q3, %R3, [%2]\\n"
-                 "   cmp %1, #0\\n"
+    asm volatile("1: ldrexd %Q0, %R0, [%2]\n"
+                 "   strexd %1, %Q3, %R3, [%2]\n"
+                 "   cmp %1, #0\n"
                  "   bne 1b"
                  : "=&r"(old), "=&r"(status)
                  : "r"(&v->counter), "r"(value) : "cc", "memory");
