@@ -3,7 +3,6 @@
 
 #define ARM32_TTBCR_EAE (1u << 31)
 #define ARM32_TTBR_SHORT_TTBR1_MASK 0xffffc000ull
-#define ARM32_TTBR_LPAE_PA_MASK     0x000000ffffffffffull
 
 int arm32_read_mmu_state(struct arm32_mmu_state *state)
 {
@@ -46,8 +45,14 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
         state->format != ARM32_TRANSLATION_LPAE)
         return -1;
 
-    /* TTBCR.N partitions the 32-bit VA space. N=0 means TTBR0 covers
-     * the complete VA space and TTBR1 is not selected. */
+    /* LPAE uses T0SZ/T1SZ address-size fields and a different root-table
+     * layout. Until the walker supports truncated L1 roots and the full
+     * TTBR1 split, refuse to guess which root applies. */
+    if (state->format == ARM32_TRANSLATION_LPAE)
+        return -2;
+
+    /* In short-descriptor mode TTBCR.N partitions the 32-bit VA space.
+     * N=0 means TTBR0 covers the complete VA space and TTBR1 is not used. */
     use_ttbr1 = state->n != 0u &&
                 (va >> (32u - state->n)) != 0u;
     raw = use_ttbr1 ? state->ttbr1 : state->ttbr0;
@@ -57,12 +62,6 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
         unsigned int align_shift = use_ttbr1 ? 14u : (14u - state->n);
         alignment_mask = ~((1ull << align_shift) - 1ull);
         root->pa = raw & alignment_mask & 0xffffffffull;
-    } else {
-        /* LPAE first-level tables are 32-byte aligned at N=0. TTBR0's
-         * alignment follows its reduced input-address range. */
-        unsigned int align_shift = use_ttbr1 ? 5u : (5u - state->n);
-        alignment_mask = ~((1ull << align_shift) - 1ull);
-        root->pa = raw & ARM32_TTBR_LPAE_PA_MASK & alignment_mask;
     }
 
     root->format = state->format;
