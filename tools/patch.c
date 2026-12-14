@@ -251,12 +251,15 @@ void print_preset_info(preset_t *preset)
     bool is_android = header->config_flags & CONFIG_ANDROID;
     bool is_debug = header->config_flags & CONFIG_DEBUG;
     bool is_x86_64 = header->config_flags & CONFIG_FLAG_X86_64;
+    bool is_arm32 = header->config_flags & CONFIG_FLAG_ARM32;
+    const char *arch = is_x86_64 && is_arm32 ? "invalid" :
+                       is_x86_64 ? "x86_64" : is_arm32 ? "arm32" : "arm64";
 
     fprintf(stdout, INFO_KP_IMG_SESSION "\n");
     fprintf(stdout, "version=0x%x\n", ver_num);
     fprintf(stdout, "compile_time=%s\n", header->compile_time);
     fprintf(stdout, "config=%s,%s\n", is_android ? "android" : "linux", is_debug ? "debug" : "release");
-    fprintf(stdout, "arch=%s\n", is_x86_64 ? "x86_64" : "arm64");
+    fprintf(stdout, "arch=%s\n", arch);
     fprintf(stdout, "superkey=%s\n", setup->superkey);
 
     // todo: remove compat version
@@ -607,6 +610,32 @@ int patch_update_img_buf(const char *kimg, int kimg_len, const char *kpimg_path,
     if (!superkey && !root_key) tools_loge_exit("empty superkey\n");
     if (!out_kimg || !out_kimg_len) tools_loge_exit("empty out kernel buffer\n");
     *out_kimg = NULL;
+
+    /*
+     * The shared image patching path below currently understands ARM64 Image
+     * headers and AArch64 entry instructions only.  Do not let a future ARM32
+     * payload silently fall through this path and be treated as ARM64.
+     */
+    char *kpimg_probe = NULL;
+    int kpimg_probe_len = 0;
+    read_file(kpimg_path, &kpimg_probe, &kpimg_probe_len);
+    preset_t *kpimg_preset = get_preset(kpimg_probe, kpimg_probe_len);
+    if (kpimg_preset == (preset_t *)kpimg_probe) {
+        uint64_t flags = kpimg_preset->header.config_flags;
+        bool is_arm32 = (flags & CONFIG_FLAG_ARM32) != 0;
+        bool is_x86_64 = (flags & CONFIG_FLAG_X86_64) != 0;
+        free(kpimg_probe);
+        if (is_arm32 && is_x86_64) {
+            tools_loge("kpimg has conflicting architecture flags\n");
+            return -1;
+        }
+        if (is_arm32) {
+            tools_loge("ARM32 kpimg detected, but ARM32 image patching is not integrated yet\n");
+            return -1;
+        }
+    } else {
+        free(kpimg_probe);
+    }
     *out_kimg_len = 0;
 
     patched_kimg_t pimg = { 0 };
