@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: arm32-assembly-smoke-${{ github.ref }}
+  group: arm32-assembly-smoke-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
