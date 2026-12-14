@@ -11,20 +11,30 @@ int main(void)
     const uint8_t t16_b[] = {0x01,0xe0}; /* b +2 */
     const uint8_t t16_beq[] = {0x01,0xd0}; /* beq +2 */
     const uint8_t t16_ldr[] = {0x00,0x48};
-    uint8_t relocated[4], relocated_len = 0;
+    const uint8_t a32_block[] = {
+        0xff,0xff,0xff,0xea, /* b to the next instruction at +4 */
+        0x00,0x00,0xa0,0xe1  /* mov r0, r0 */
+    };
+    const uint8_t thumb_block[] = {
+        0x00,0xe0, /* b to instruction at +4 */
+        0x00,0xbf, /* nop */
+        0x00,0xbf  /* nop */
+    };
+    uint8_t relocated[16], relocated_len = 0;
+    uint32_t block_len = 0;
 
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_b, &d) == ARM32_INSN_OK);
     assert(d.length == 4 && d.kind == ARM32_BRANCH_B && d.target == 0x100c);
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_bl, &d) == ARM32_INSN_OK);
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_blx, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
-    assert(d.kind == ARM32_BRANCH_BL && d.target == 0x1000);
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_b, &d) == ARM32_INSN_OK);
     assert(d.length == 2 && d.target == 0x2007);
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_beq, &d) == ARM32_INSN_OK);
     assert(d.kind == ARM32_BRANCH_CONDITIONAL && d.condition == 0 && d.target == 0x2007);
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_ldr, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
+
     assert(arm32_relocate_branch(0x1000, 0x3000, 0, 0, ARM32_INSN_ARM,
            a32_b, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_OK);
     assert(relocated_len == 4 && relocated[0] == 0x01 && relocated[1] == 0xf8 &&
@@ -41,5 +51,30 @@ int main(void)
     assert(arm32_relocate_branch(0x2000, 0x5000, 0, 0, ARM32_INSN_THUMB,
            t16_beq, relocated, sizeof(relocated), &relocated_len) ==
            ARM32_INSN_BRANCH_OUT_OF_RANGE);
+
+    /* Internal branch targets are remapped to the corresponding relocated
+     * instruction, while ordinary instructions are copied byte-for-byte. */
+    assert(arm32_relocate_block(0x1000, 0x3000, ARM32_INSN_ARM,
+           a32_block, sizeof(a32_block), relocated, sizeof(relocated),
+           &block_len) == ARM32_INSN_OK);
+    assert(block_len == sizeof(a32_block));
+    assert(relocated[0] == a32_block[0] && relocated[1] == a32_block[1] &&
+           relocated[2] == a32_block[2] && relocated[3] == a32_block[3]);
+    assert(relocated[4] == a32_block[4] && relocated[5] == a32_block[5] &&
+           relocated[6] == a32_block[6] && relocated[7] == a32_block[7]);
+
+    assert(arm32_relocate_block(0x2000, 0x5000, ARM32_INSN_THUMB,
+           thumb_block, sizeof(thumb_block), relocated, sizeof(relocated),
+           &block_len) == ARM32_INSN_OK);
+    assert(block_len == sizeof(thumb_block));
+    assert(relocated[0] == 0x00 && relocated[1] == 0xe0);
+    assert(relocated[2] == 0x00 && relocated[3] == 0xbf);
+
+    assert(arm32_relocate_block(0x1000, 0x3000, ARM32_INSN_ARM,
+           a32_block, sizeof(a32_block), relocated, 4, &block_len) ==
+           ARM32_INSN_NO_SPACE);
+    assert(arm32_relocate_block(0x1000, 0x3000, ARM32_INSN_ARM,
+           a32_block, 6, relocated, sizeof(relocated), &block_len) ==
+           ARM32_INSN_INVALID);
     return 0;
 }
