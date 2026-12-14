@@ -9,6 +9,9 @@ enum arm32_insn_status {
     ARM32_INSN_NOT_BRANCH = 1,
     ARM32_INSN_PC_RELATIVE_UNSUPPORTED = -1,
     ARM32_INSN_INVALID = -2,
+    ARM32_INSN_BRANCH_OUT_OF_RANGE = -3,
+    ARM32_INSN_BRANCH_IN_STOLEN_RANGE = -4,
+    ARM32_INSN_NO_SPACE = -5,
 };
 
 enum arm32_instruction_set {
@@ -36,5 +39,14 @@ struct arm32_insn_info {
  * until the relocator has an instruction-expansion strategy for them. */
 int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                         const uint8_t *bytes, struct arm32_insn_info *info);
+
+/* Relocate one supported branch. Thumb targets retain bit 0. Branches into
+ * [stolen_start, stolen_end) are rejected until a stolen-instruction map exists.
+ * This routine emits no veneers/literal pools and never expands instructions. */
+int arm32_relocate_branch(uint32_t original_address, uint32_t destination_address,
+                          uint32_t stolen_start, uint32_t stolen_end,
+                          enum arm32_instruction_set isa,
+                          const uint8_t *original, uint8_t *output,
+                          uint32_t output_capacity, uint8_t *output_length);
 
 #endif
