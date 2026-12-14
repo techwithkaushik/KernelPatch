@@ -7,7 +7,7 @@ uses the common interfaces under `kernel/include`.
 ## Current backend pieces
 
 - `cache.S`: ARMv7-A CP15 cache range maintenance and I-cache invalidation.
-- `cache.h`: backend-local declarations and ARMv7 barriers.
+- `kernel/include/cache.h` and `kernel/include/barrier.h`: shared APIs with ARMv7-specific branches.
 - `puff/setjmp.S`: AAPCS32 context save/restore for the common puff inflater.
 
 The public cache and memory-barrier headers select the ARMv7 instruction
