@@ -1,5 +1,5 @@
 name: ARM32 assembly smoke test
-# Includes A32/Thumb branch-decoder host tests and ARMv7 cross-compilation.
+# Includes A32/Thumb branch relocation and entry-patch encoder host tests.
 
 on:
   push:
@@ -112,21 +112,31 @@ jobs:
           arm-none-eabi-readelf -h mmu_arm32.o | grep -E "ELF32|ARM"
           arm-none-eabi-nm -u mmu_arm32.o
 
-      - name: Compile and test ARM32 branch decoder
+      - name: Compile and test ARM32 branch relocation and entry patching
         run: |
           set -euxo pipefail
           cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
             kernel/arch/arm/insn.c kernel/arch/arm/insn_reloc.c \
+            kernel/arch/arm/hook_patch.c \
             kernel/arch/arm/tests/insn_decode_test.c \
             -o insn_decode_test
           ./insn_decode_test
+          cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
+            kernel/arch/arm/hook_patch.c \
+            kernel/arch/arm/tests/hook_patch_test.c \
+            -o hook_patch_test
+          ./hook_patch_test
           arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
             -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -Ikernel/arch/arm -c kernel/arch/arm/insn.c -o insn_arm32.o
           arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
             -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -Ikernel/arch/arm -c kernel/arch/arm/insn_reloc.c -o insn_reloc_arm32.o
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ikernel/arch/arm -c kernel/arch/arm/hook_patch.c -o hook_patch_arm32.o
           arm-none-eabi-readelf -h insn_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-readelf -h hook_patch_arm32.o | grep -E "ELF32|ARM"
 
       - name: Compile ARMv7 page-table walker
         run: |
@@ -174,5 +184,6 @@ jobs:
             mmu_arm32.o
             insn_arm32.o
             insn_reloc_arm32.o
+            hook_patch_arm32.o
             pgtable_walk_arm32.o
             *.disassembly

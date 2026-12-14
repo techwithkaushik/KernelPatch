@@ -39,7 +39,7 @@ struct arm32_insn_info {
 
 /* Decode only branch forms whose targets can be computed without execution.
  * PC-relative loads/ADR and Thumb-2 wide branches are deliberately rejected
- * until the relocator has an instruction-expansion strategy for them. */
+ * until the relocator has an instruction-expansion strategy. */
 int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                         const uint8_t *bytes, struct arm32_insn_info *info);
 
@@ -61,5 +61,14 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
                          const uint8_t *input, uint32_t input_length,
                          uint8_t *output, uint32_t output_capacity,
                          uint32_t *output_length);
+
+/* Encode an absolute A32 or Thumb entry redirect. target_address is a function
+ * pointer (bit 0 selects the destination ISA). This only emits patch bytes; it
+ * does not determine a safe whole-instruction overwrite length or build a
+ * relocated trampoline. */
+int arm32_make_entry_patch(uint32_t site_address, uint32_t target_address,
+                           enum arm32_instruction_set isa,
+                           uint8_t *output, uint32_t output_capacity,
+                           uint32_t *patch_length);
 
 #endif
