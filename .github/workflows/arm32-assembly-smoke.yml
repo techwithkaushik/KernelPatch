@@ -101,6 +101,15 @@ jobs:
             -c pgtable_format_smoke.c -o pgtable_format_smoke.o
           arm-none-eabi-readelf -h pgtable_format_smoke.o | grep -E "ELF32|ARM"
 
+      - name: Compile ARMv7 MMU register detection and TTBR selection
+        run: |
+          set -euxo pipefail
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ikernel/arch/arm -c kernel/arch/arm/mmu.c -o mmu_arm32.o
+          arm-none-eabi-readelf -h mmu_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-nm -u mmu_arm32.o
+
       - name: Compile ARMv7 page-table walker
         run: |
           set -euxo pipefail
@@ -144,4 +153,6 @@ jobs:
             cache_api_smoke.o
             atomic_api_smoke.o
             pgtable_format_smoke.o
+            mmu_arm32.o
+            pgtable_walk_arm32.o
             *.disassembly
