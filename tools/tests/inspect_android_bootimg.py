@@ -36,8 +36,8 @@ elif len(kernel) >= 0x3c and kernel[0x38:0x3c] == bytes((0x41, 0x52, 0x4d, 0x64)
     kernel_format = "ARM64-Image"
 elif kernel.startswith(bytes((0x1f, 0x8b))):
     kernel_format = "gzip-stream"
-elif kernel.startswith((b"\\x04\\x22\\x4d\\x18", b"\\x02\\x21\\x4c\\x18")):
 elif kernel.startswith((bytes((0x04, 0x22, 0x4d, 0x18)), bytes((0x02, 0x21, 0x4c, 0x18)))):
+    kernel_format = "lz4-stream"
 else:
     kernel_format = "unknown/raw"
 
