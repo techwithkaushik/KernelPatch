@@ -26,6 +26,15 @@ jobs:
           ndk-version: r26b
           add-to-path: true
 
+      - name: Generate kptools headers
+        run: |
+          set -euo pipefail
+          # The regular KernelPatch build generates tools/preset.h and copies
+          # the UAPI headers before compiling kptools.
+          make -C kernel hdr
+          test -s tools/preset.h
+          test -d user/include/uapi
+
       - name: Configure armeabi-v7a
         run: |
           set -euo pipefail
