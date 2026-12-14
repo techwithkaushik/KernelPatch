@@ -11,6 +11,7 @@ uses the common interfaces under `kernel/include`.
 - `puff/setjmp.S`: AAPCS32 context save/restore for the common puff inflater.
 - `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
 - `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks; child table PAs are translated through a caller callback.
+- `mmu.c` / `mmu.h`: privileged TTBCR/TTBR0/TTBR1 snapshot and safe short-descriptor TTBR selection. LPAE format detection is present, but root selection intentionally returns unsupported until T0SZ/T1SZ and reduced L1-table layouts are implemented.
 
 The public cache and memory-barrier headers select the ARMv7 instruction
 sequences only when `CONFIG_ARM32` is defined. The ARM64 branches are retained
@@ -18,8 +19,7 @@ without instruction or behavior changes.
 
 ## Not yet integrated
 
-The page-table header is a format-definition layer only. It does not yet
-walk, allocate, modify, or activate translation tables. Production payload
+The page-table walkers are read-only and do not allocate, modify, or activate translation tables. MMU register detection does not change the active translation regime. LPAE root selection is deliberately not enabled yet; the T0SZ/T1SZ split and reduced first-level table layouts must be implemented and tested first. Production payload
 integration still requires the ARMv7 bootstrap, linker layout, runtime
 short-descriptor/LPAE selection, table walker and allocator, TLB maintenance,
 text patching/hook engine, and KPM/tool architecture support. The current CI validates assembly and header compilation
