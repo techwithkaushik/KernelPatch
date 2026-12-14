@@ -10,6 +10,8 @@ on:
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
       - "kernel/include/stdint.h"
+      - "kernel/include/ktypes.h"
+      - "kernel/linux/arch/arm/include/asm/atomic.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
   pull_request:
     branches: [main]
@@ -70,6 +72,21 @@ jobs:
               n += atomic_cmpxchg(v, n, n + 1);
               n += xchg(p, n);
               n += cmpxchg(p, n, n + 1);
+              return n;
+          }
+          _Static_assert(sizeof(atomic64_t) == 8, "atomic64 width");
+          _Static_assert(__alignof__(atomic64_t) >= 8, "atomic64 alignment");
+          s64 atomic64_api_smoke(atomic64_t *v)
+          {
+              atomic64_set(v, 0x100000001LL);
+              s64 n = atomic64_read(v);
+              atomic64_add(0x100000001LL, v);
+              n += atomic64_sub_return(1, v);
+              n += atomic64_cmpxchg(v, n, n + 1);
+              n += atomic64_xchg(v, 0x200000002LL);
+              n += atomic64_add_return(3, v);
+              atomic64_inc(v);
+              atomic64_dec(v);
               return n;
           }
           EOF
