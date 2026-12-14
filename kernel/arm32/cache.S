@@ -72,8 +72,9 @@ kp_arm32_flush_dcache_area:
 kp_arm32_flush_icache_range:
     cmp     r1, r0
     bls     8f
-    push    {r4, lr}
+    push    {r4, r5, lr}
     mov     r4, r1                      /* preserve exclusive end */
+    mov     r5, r0                      /* preserve original start */
 
     /* First make modified instructions visible to the point of unification. */
     mrc     p15, 0, r2, c0, c0, 1      /* CTR */
@@ -92,17 +93,14 @@ kp_arm32_flush_icache_range:
     dsb     ish
 
     /* Then invalidate every affected instruction-cache line. */
-    mov     r0, r4
     mrc     p15, 0, r2, c0, c0, 1
     and     r2, r2, #0xf               /* IminLine */
     mov     r3, #4
     lsl     r2, r3, r2
     sub     r3, r2, #1
     bic     r0, r0, r3
-    /* Reconstruct the aligned start from the caller's start and line size. */
-    /* r4 is end; use the original start saved on stack. */
-    ldr     r1, [sp, #0]
-    bic     r1, r1, r3
+    /* Align the original start using the I-cache line size. */
+    bic     r1, r5, r3
 7:
     cmp     r1, r4
     bhs     9f
@@ -112,7 +110,8 @@ kp_arm32_flush_icache_range:
 9:
     dsb     ish
     isb
-    pop     {r4, pc}
+    pop     {r4, r5, lr}
+    bx      lr
 8:
     bx      lr
 .size kp_arm32_flush_icache_range, .-kp_arm32_flush_icache_range
