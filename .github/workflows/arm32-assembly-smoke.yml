@@ -6,7 +6,8 @@ on:
     paths:
       - "kernel/base/puff/setjmp_arm32.S"
       - "kernel/base/puff/puff_port.h"
-      - "kernel/arm32/**"
+      - "kernel/arch/arm/**"
+      - "kernel/include/cache.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
   pull_request:
     branches: [main]
@@ -33,8 +34,8 @@ jobs:
         run: |
           set -euxo pipefail
           COMMON="-march=armv7-a -marm -mfloat-abi=soft -ffreestanding -fno-builtin"
-          arm-none-eabi-gcc $COMMON -c kernel/base/puff/setjmp_arm32.S -o setjmp_arm32.o
-          arm-none-eabi-gcc $COMMON -c kernel/arm32/cache.S -o cache_arm32.o
+          arm-none-eabi-gcc $COMMON -c kernel/arch/arm/setjmp.S -o setjmp_arm32.o
+          arm-none-eabi-gcc $COMMON -c kernel/arch/arm/cache.S -o cache_arm32.o
 
           for obj in setjmp_arm32.o cache_arm32.o; do
             arm-none-eabi-readelf -h "$obj" | tee "${obj}.header"
@@ -49,17 +50,16 @@ jobs:
         run: |
           set -euxo pipefail
           cat > cache_api_smoke.c <<'EOF'
-          #include "kernel/arm32/cache.h"
+          #define CONFIG_ARM32 1
+#include "kernel/include/cache.h"
           void cache_api_smoke(void *p, unsigned long n)
           {
-              kp_arm32_clean_dcache_area(p, n);
-              kp_arm32_flush_dcache_area(p, n);
-              kp_arm32_flush_icache_range((unsigned long)p,
+              __flush_dcache_area(p, n);
+              __flush_dcache_area(p, n);
+              flush_icache_range((unsigned long)p,
                                           (unsigned long)p + n);
-              kp_arm32_flush_icache_all();
-              kp_arm32_dmb();
-              kp_arm32_dsb();
-              kp_arm32_isb();
+              flush_icache_all();
+              local_flush_icache_all();
           }
           EOF
           arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
