@@ -9,6 +9,7 @@ uses the common interfaces under `kernel/include`.
 - `cache.S`: ARMv7-A CP15 cache range maintenance and I-cache invalidation.
 - `kernel/include/cache.h` and `kernel/include/barrier.h`: shared APIs with ARMv7-specific branches.
 - `puff/setjmp.S`: AAPCS32 context save/restore for the common puff inflater.
+- `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
 
 The public cache and memory-barrier headers select the ARMv7 instruction
 sequences only when `CONFIG_ARM32` is defined. The ARM64 branches are retained
@@ -16,7 +17,9 @@ without instruction or behavior changes.
 
 ## Not yet integrated
 
-The production payload still requires the ARMv7 bootstrap, linker layout,
-page-table implementation, atomics, text patching/hook engine, and KPM/tool
-architecture support. The current CI validates assembly and header compilation
+The page-table header is a format-definition layer only. It does not yet
+walk, allocate, modify, or activate translation tables. Production payload
+integration still requires the ARMv7 bootstrap, linker layout, runtime
+short-descriptor/LPAE selection, table walker and allocator, TLB maintenance,
+text patching/hook engine, and KPM/tool architecture support. The current CI validates assembly and header compilation
 only. It does not mean an ARM32 `kpimg` can be built or booted.
