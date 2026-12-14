@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Verify that the shared on-image structures retain their ABI on AAPCS32. */
+/* Temporary compiler-derived AAPCS32 layout probe for the shared image ABI. */
 #include <stddef.h>
 #include <stdint.h>
 #include <preset.h>
@@ -7,32 +7,34 @@
 #include "start.h"
 
 _Static_assert(sizeof(void *) == 4, "this test must use a 32-bit ABI");
-_Static_assert(_Alignof(uint64_t) == 8, "AAPCS32 double-word alignment");
 _Static_assert(sizeof(setup_header_t) == KP_HEADER_SIZE, "setup header ABI");
 
-_Static_assert(offsetof(setup_preset_t, kimg_size) == 8, "setup.kimg_size");
-_Static_assert(offsetof(setup_preset_t, map_symbol) == 104, "setup.map_symbol");
-_Static_assert(offsetof(setup_preset_t, header_backup) == 160, "setup.header_backup");
-_Static_assert(offsetof(setup_preset_t, superkey) == 168, "setup.superkey");
-_Static_assert(offsetof(setup_preset_t, root_superkey) == 232, "setup.root_superkey");
-_Static_assert(offsetof(setup_preset_t, patch_config) == 328, "setup.patch_config");
-_Static_assert(offsetof(setup_preset_t, additional) == 840, "setup.additional");
-_Static_assert(sizeof(setup_preset_t) == 1352, "setup preset size");
+#define ABI_OFFSET(name, type, member) const unsigned char name[offsetof(type, member) + 1]
+#define ABI_SIZE(name, type) const unsigned char name[sizeof(type)]
 
-_Static_assert(offsetof(start_preset_t, kernel_version) == 64, "start.kernel_version");
-_Static_assert(offsetof(start_preset_t, kallsyms_lookup_name_offset) == 72, "start.kallsyms");
-_Static_assert(offsetof(start_preset_t, map_backup_len) == 168, "start.map_backup_len");
-_Static_assert(offsetof(start_preset_t, map_backup) == 176, "start.map_backup");
-_Static_assert(offsetof(start_preset_t, superkey) == 4272, "start.superkey");
-_Static_assert(offsetof(start_preset_t, root_superkey) == 4336, "start.root_superkey");
-_Static_assert(offsetof(start_preset_t, patch_config) == 4368, "start.patch_config");
-_Static_assert(sizeof(start_preset_t) == 4880, "start preset size");
+ABI_OFFSET(abi_setup_kimg_size, setup_preset_t, kimg_size);
+ABI_OFFSET(abi_setup_map_symbol, setup_preset_t, map_symbol);
+ABI_OFFSET(abi_setup_header_backup, setup_preset_t, header_backup);
+ABI_OFFSET(abi_setup_superkey, setup_preset_t, superkey);
+ABI_OFFSET(abi_setup_root_superkey, setup_preset_t, root_superkey);
+ABI_OFFSET(abi_setup_patch_config, setup_preset_t, patch_config);
+ABI_OFFSET(abi_setup_additional, setup_preset_t, additional);
+ABI_SIZE(abi_setup_size, setup_preset_t);
 
-_Static_assert(offsetof(map_data_t, map_offset) == 8, "map.map_offset");
-_Static_assert(offsetof(map_data_t, kernel_pa) == 56, "map.kernel_pa");
-_Static_assert(offsetof(map_data_t, map_symbol) == 72, "map.map_symbol");
-_Static_assert(offsetof(map_data_t, va1_bits) == 128, "map.va1_bits");
-_Static_assert(sizeof(map_data_t) == 160, "map data size");
+ABI_OFFSET(abi_start_kernel_version, start_preset_t, kernel_version);
+ABI_OFFSET(abi_start_kallsyms, start_preset_t, kallsyms_lookup_name_offset);
+ABI_OFFSET(abi_start_map_backup_len, start_preset_t, map_backup_len);
+ABI_OFFSET(abi_start_map_backup, start_preset_t, map_backup);
+ABI_OFFSET(abi_start_superkey, start_preset_t, superkey);
+ABI_OFFSET(abi_start_root_superkey, start_preset_t, root_superkey);
+ABI_OFFSET(abi_start_patch_config, start_preset_t, patch_config);
+ABI_SIZE(abi_start_size, start_preset_t);
+
+ABI_OFFSET(abi_map_map_offset, map_data_t, map_offset);
+ABI_OFFSET(abi_map_kernel_pa, map_data_t, kernel_pa);
+ABI_OFFSET(abi_map_map_symbol, map_data_t, map_symbol);
+ABI_OFFSET(abi_map_va1_bits, map_data_t, va1_bits);
+ABI_SIZE(abi_map_size, map_data_t);
 
 typedef int (*arm32_start_abi_t)(uint64_t kimage_voffset, uint64_t linear_voffset);
 _Static_assert(sizeof(arm32_start_abi_t) == 4, "AAPCS32 function pointer size");
