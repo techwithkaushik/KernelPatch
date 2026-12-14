@@ -120,6 +120,7 @@ jobs:
             -I. -Ikernel/include -Ikernel/base -Ikernel \
             -c kernel/arch/arm/tests/abi_layout_test.c -o abi_layout_arm32.o
           arm-none-eabi-readelf -h abi_layout_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-nm -S --size-sort abi_layout_arm32.o
 
       - name: Compile and test ARM32 branch relocation and trampoline building
         run: |
