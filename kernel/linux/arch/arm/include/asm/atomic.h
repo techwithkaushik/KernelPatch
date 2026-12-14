@@ -62,28 +62,28 @@ static inline int atomic_cmpxchg(atomic_t *v, int old, int new)
  * The object must be 8-byte aligned; never split this into ordinary 32-bit
  * accesses because that would tear under concurrent readers/writers.
  */
-#define __KP_ATOMIC64_OP(name, op) \
+#define __KP_ATOMIC64_OP(name, low_op, high_op) \
 static inline void atomic64_##name(s64 value, atomic64_t *v) \
 { \
     s64 old; \
     unsigned int status; \
     asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
-                 "   " #op " %Q0, %Q0, %Q3\\n" \
-                 "   " #op " %R0, %R0, %R3\\n" \
+                 "   " #low_op " %Q0, %Q0, %Q3\\n" \
+                 "   " #high_op " %R0, %R0, %R3\\n" \
                  "   strexd %1, %Q0, %R0, [%2]\\n" \
                  "   cmp %1, #0\\n" \
                  "   bne 1b" \
                  : "=&r"(old), "=&r"(status) \
                  : "r"(&v->counter), "r"(value) : "cc", "memory"); \
 }
-#define __KP_ATOMIC64_OP_RETURN(name, op) \
+#define __KP_ATOMIC64_OP_RETURN(name, low_op, high_op) \
 static inline s64 atomic64_##name##_return(s64 value, atomic64_t *v) \
 { \
     s64 result; \
     unsigned int status; \
     asm volatile("1: ldrexd %Q0, %R0, [%2]\\n" \
-                 "   adds %Q0, %Q0, %Q3\\n" \
-                 "   adc %R0, %R0, %R3\\n" \
+                 "   " #low_op " %Q0, %Q0, %Q3\\n" \
+                 "   " #high_op " %R0, %R0, %R3\\n" \
                  "   strexd %1, %Q0, %R0, [%2]\\n" \
                  "   cmp %1, #0\\n" \
                  "   bne 1b" \
@@ -93,10 +93,10 @@ static inline s64 atomic64_##name##_return(s64 value, atomic64_t *v) \
     return result; \
 }
 
-__KP_ATOMIC64_OP(add, adds)
-__KP_ATOMIC64_OP(sub, subs)
-__KP_ATOMIC64_OP_RETURN(add, add)
-__KP_ATOMIC64_OP_RETURN(sub, sub)
+__KP_ATOMIC64_OP(add, adds, adc)
+__KP_ATOMIC64_OP(sub, subs, sbc)
+__KP_ATOMIC64_OP_RETURN(add, adds, adc)
+__KP_ATOMIC64_OP_RETURN(sub, subs, sbc)
 #undef __KP_ATOMIC64_OP
 #undef __KP_ATOMIC64_OP_RETURN
 
