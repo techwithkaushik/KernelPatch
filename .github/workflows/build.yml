@@ -130,34 +130,16 @@ jobs:
           readelf -h tools/build/android-arm32/kptools-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
           readelf -l tools/build/android-arm32/kptools-android-arm32 | grep -q 'INTERP'
 
-      - name: Build legacy kpatch-android-arm32 compatibility tool
-        run: |
-          set -euo pipefail
-          mkdir -p user_deprecated/uapi
-          cp -a user/uapi/. user_deprecated/uapi/
-          NDK="${{ steps.setup-ndk.outputs.ndk-path }}"
-          cmake \
-            -S user_deprecated -B build/user-deprecated-arm32 \
-            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DANDROID_PLATFORM=android-26 \
-            -DANDROID_ABI=armeabi-v7a
-          cmake --build build/user-deprecated-arm32 --target kpatch --parallel
-          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" build/user-deprecated-arm32/kpatch
-          mkdir -p tools/build/android-arm32
-          install -m 0755 build/user-deprecated-arm32/kpatch tools/build/android-arm32/kpatch-android-arm32
-          file tools/build/android-arm32/kpatch-android-arm32
-          readelf -h tools/build/android-arm32/kpatch-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
-          readelf -l tools/build/android-arm32/kpatch-android-arm32 | grep -q 'INTERP'
-
-      - name: Upload ARM32 Android tool binaries
+      # The deprecated userspace kpatch client is not yet compatible with the
+      # current UAPI and APatch userspace sources. Do not publish a guessed or
+      # partially linked ARM32 binary. Port it separately before adding the
+      # kpatch-android-arm32 release asset.
+      - name: Upload ARM32 Android kptools
         if: ${{ github.ref == 'refs/heads/arm32-port' }}
         uses: actions/upload-artifact@v4
         with:
           name: KernelPatch-ARM32-Android-tools
-          path: |
-            tools/build/android-arm32/kptools-android-arm32
-            tools/build/android-arm32/kpatch-android-arm32
+          path: tools/build/android-arm32/kptools-android-arm32
           if-no-files-found: error
           retention-days: 30
 
@@ -228,7 +210,6 @@ jobs:
             kpuser.zip
             tools/build/android/kptools-android
             tools/build/android-arm32/kptools-android-arm32
-            tools/build/android-arm32/kpatch-android-arm32
             tools/build/android-arm32/kptools-android-arm32
             tools/build/kptools-linux
             tools/build/kptools-linux-zig
