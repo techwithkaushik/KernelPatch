@@ -66,7 +66,7 @@ static inline unsigned long __cmpxchg(volatile void *ptr, unsigned long expected
                          "cmp %0, %3\n"
                          "bne 2f\n"
                          "strexb %1, %4, [%2]\n"
-                         "2:"
+                         "2: clrex"
                          : "=&r"(old), "=&r"(status)
                          : "r"(ptr), "r"(expected), "r"(desired)
                          : "cc", "memory");
@@ -78,7 +78,7 @@ static inline unsigned long __cmpxchg(volatile void *ptr, unsigned long expected
                          "cmp %0, %3\n"
                          "bne 2f\n"
                          "strexh %1, %4, [%2]\n"
-                         "2:"
+                         "2: clrex"
                          : "=&r"(old), "=&r"(status)
                          : "r"(ptr), "r"(expected), "r"(desired)
                          : "cc", "memory");
@@ -90,7 +90,7 @@ static inline unsigned long __cmpxchg(volatile void *ptr, unsigned long expected
                          "cmp %0, %3\n"
                          "bne 2f\n"
                          "strex %1, %4, [%2]\n"
-                         "2:"
+                         "2: clrex"
                          : "=&r"(old), "=&r"(status)
                          : "r"(ptr), "r"(expected), "r"(desired)
                          : "cc", "memory");
