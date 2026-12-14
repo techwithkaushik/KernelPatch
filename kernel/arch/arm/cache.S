@@ -21,8 +21,8 @@ __arm32_flush_icache_all:
 .size __arm32_flush_icache_all, .-__arm32_flush_icache_all
 
 .global __kp_arm32_clean_dcache_area
-.type kp_arm32_clean_dcache_area, %function
-kp_arm32_clean_dcache_area:
+.type __kp_arm32_clean_dcache_area, %function
+__kp_arm32_clean_dcache_area:
     cmp     r1, #0
     bxeq    lr
     add     r1, r0, r1                  /* exclusive end */
@@ -41,7 +41,7 @@ kp_arm32_clean_dcache_area:
 2:
     dsb     ish
     bx      lr
-.size kp_arm32_clean_dcache_area, .-kp_arm32_clean_dcache_area
+.size __kp_arm32_clean_dcache_area, .-__kp_arm32_clean_dcache_area
 
 .global __flush_dcache_area
 .type __flush_dcache_area, %function
