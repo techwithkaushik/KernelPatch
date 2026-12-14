@@ -6,12 +6,11 @@ on:
     paths:
       - "kernel/arch/arm/**"
       - "kernel/include/cache.h"
+      - "kernel/include/barrier.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
   pull_request:
     branches: [main]
     paths:
-      - "kernel/base/puff/setjmp_arm32.S"
-      - "kernel/base/puff/puff_port.h"
       - "kernel/arch/arm/**"
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
@@ -34,7 +33,7 @@ jobs:
         run: |
           set -euxo pipefail
           COMMON="-march=armv7-a -marm -mfloat-abi=soft -ffreestanding -fno-builtin"
-          arm-none-eabi-gcc $COMMON -c kernel/arch/arm/setjmp.S -o setjmp_arm32.o
+          arm-none-eabi-gcc $COMMON -c kernel/arch/arm/puff/setjmp.S -o setjmp_arm32.o
           arm-none-eabi-gcc $COMMON -c kernel/arch/arm/cache.S -o cache_arm32.o
 
           for obj in setjmp_arm32.o cache_arm32.o; do
