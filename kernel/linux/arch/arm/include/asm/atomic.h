@@ -15,7 +15,7 @@ static inline void atomic_##name(int value, atomic_t *v)                 \
 {                                                                        \
     unsigned int old, status;                                            \
     asm volatile("1: ldrex %0, [%2]\n"                                  \
-                 "   " insn " %0, %0, %3\n"                             \
+                 "   " #insn " %0, %0, %3\n"                             \
                  "   strex %1, %0, [%2]\n"                              \
                  "   cmp %1, #0\n"                                      \
                  "   bne 1b"                                             \
