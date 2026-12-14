@@ -53,6 +53,28 @@ jobs:
           grep -q "flush_icache_range" cache_arm32.symbols
           grep -q "__flush_dcache_area" cache_arm32.symbols
 
+      - name: Compile ARM32 atomic and cmpxchg APIs
+        run: |
+          set -euxo pipefail
+          cat > atomic_api_smoke.c <<'EOF'
+          #include <ktypes.h>
+          #include <asm/atomic.h>
+          int atomic_api_smoke(atomic_t *v, int *p)
+          {
+              atomic_add(3, v);
+              int n = atomic_sub_return(1, v);
+              n += atomic_cmpxchg(v, n, n + 1);
+              n += xchg(p, n);
+              n += cmpxchg(p, n, n + 1);
+              return n;
+          }
+          EOF
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -DCONFIG_ARM32 -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ikernel/include -Ikernel/linux/include -Ikernel/linux/arch/arm/include \
+            -c atomic_api_smoke.c -o atomic_api_smoke.o
+          arm-none-eabi-readelf -h atomic_api_smoke.o | grep -E "ELF32|ARM"
+
       - name: Compile ARM32 cache API header
         run: |
           set -euxo pipefail
@@ -84,4 +106,5 @@ jobs:
             setjmp_arm32.o
             cache_arm32.o
             cache_api_smoke.o
+            atomic_api_smoke.o
             *.disassembly
