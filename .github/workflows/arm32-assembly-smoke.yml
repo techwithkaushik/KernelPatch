@@ -5,6 +5,7 @@ on:
     branches: [arm32-port]
     paths:
       - "kernel/arch/arm/**"
+      - "kernel/linux/arch/arm/**"
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
       - ".github/workflows/arm32-assembly-smoke.yml"
@@ -75,6 +76,31 @@ jobs:
             -c atomic_api_smoke.c -o atomic_api_smoke.o
           arm-none-eabi-readelf -h atomic_api_smoke.o | grep -E "ELF32|ARM"
 
+      - name: Compile ARMv7 short-descriptor and LPAE helpers
+        run: |
+          set -euxo pipefail
+          cat > pgtable_format_smoke.c <<'EOF'
+          #include "kernel/arch/arm/pgtable.h"
+          _Static_assert(ARM32_SHORT_SECTION_SIZE == 0x100000u, "section size");
+          _Static_assert(ARM32_SHORT_LARGE_SIZE == 0x10000u, "large page size");
+          _Static_assert(ARM32_LPAE_L1_BLOCK_MASK == 0x000000ffc0000000ull, "LPAE L1 mask");
+          unsigned int pgtable_format_smoke(unsigned int va, unsigned long long desc)
+          {
+              unsigned int n = arm32_sd_l1_index(va) + arm32_sd_l2_index(va);
+              n += arm32_lpae_l1_index(va) + arm32_lpae_l2_index(va);
+              n += arm32_lpae_l3_index(va);
+              n += (unsigned int)arm32_lpae_desc_valid(desc);
+              n += (unsigned int)arm32_lpae_desc_is_table(desc, 1);
+              n += (unsigned int)arm32_lpae_desc_is_block(desc, 2);
+              n += (unsigned int)arm32_lpae_desc_is_page(desc, 3);
+              return n;
+          }
+          EOF
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -c pgtable_format_smoke.c -o pgtable_format_smoke.o
+          arm-none-eabi-readelf -h pgtable_format_smoke.o | grep -E "ELF32|ARM"
+
       - name: Compile ARM32 cache API header
         run: |
           set -euxo pipefail
@@ -107,4 +133,5 @@ jobs:
             cache_arm32.o
             cache_api_smoke.o
             atomic_api_smoke.o
+            pgtable_format_smoke.o
             *.disassembly
