@@ -12,7 +12,7 @@
 #define ABI_ASSERT_SIZE(type, expected) \
     _Static_assert(sizeof(type) == (expected), #type " size ABI")
 #define ABI_ASSERT_OFFSET(type, member, expected) \
-    _Static_assert(offsetof(type, member) == (expected), \
+    _Static_assert(__builtin_offsetof(type, member) == (expected), \
                    #type "." #member " offset ABI")
 
 _Static_assert(sizeof(void *) == 4, "this test must use a 32-bit ABI");
