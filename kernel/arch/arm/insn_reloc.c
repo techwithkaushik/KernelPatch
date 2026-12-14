@@ -120,8 +120,8 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
 
     if (input_length > output_capacity)
         return ARM32_INSN_NO_SPACE;
-    if (original_address > UINT32_MAX - input_length ||
-        destination_address > UINT32_MAX - input_length)
+    if (original_address > 0xFFFFFFFFu - input_length ||
+        destination_address > 0xFFFFFFFFu - input_length)
         return ARM32_INSN_INVALID;
 
     /* Pass one: decode the entire block and establish instruction boundaries. */
@@ -131,7 +131,7 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
 
         if (count == ARM32_RELOC_MAX_INSNS)
             return ARM32_INSN_TOO_MANY_INSNS;
-        if (offset > UINT16_MAX)
+        if (offset > 0xFFFFu)
             return ARM32_INSN_INVALID;
 
         rc = arm32_decode_branch(original_address + offset, isa,
@@ -172,7 +172,7 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
 
             if (raw_target >= original_address && raw_target < block_end) {
                 uint32_t target_off = raw_target - original_address;
-                uint32_t mapped = UINT32_MAX;
+                uint32_t mapped = 0xFFFFFFFFu;
                 uint32_t k;
 
                 for (k = 0; k < count; k++) {
@@ -181,7 +181,7 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
                         break;
                     }
                 }
-                if (mapped == UINT32_MAX)
+                if (mapped == 0xFFFFFFFFu)
                     return ARM32_INSN_BRANCH_IN_STOLEN_RANGE;
 
                 target = destination_address + mapped;
