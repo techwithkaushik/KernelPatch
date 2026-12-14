@@ -6,6 +6,7 @@ on:
     branches: [arm32-port]
     paths:
       - "kernel/arch/arm/**"
+      - "kernel/Makefile"
       - "kernel/linux/arch/arm/**"
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
