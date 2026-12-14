@@ -43,7 +43,7 @@ jobs:
       - name: Install ARM bare-metal assembler
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi gcc-arm-linux-gnueabihf
       - name: Assemble ARMv7-A low-level primitives
         run: |
           set -euxo pipefail
