@@ -42,6 +42,7 @@ static inline void flush_icache_all(void)
     __arm32_flush_icache_all();
 }
 
+void flush_cache_all(void);
 void flush_icache_range(unsigned long start, unsigned long end);
 void __flush_dcache_area(void *addr, size_t len);
 
