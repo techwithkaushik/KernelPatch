@@ -211,6 +211,13 @@ jobs:
             -o image_format_test
           ./image_format_test
 
+      - name: Exercise isolated ARM32 backend Makefile target
+        run: |
+          set -euxo pipefail
+          make -C kernel arm32-backend-check TARGET_COMPILE=arm-linux-gnueabihf-
+          find kernel/.arm32obj -type f -name '*.o' -print | sort
+          test "$(find kernel/.arm32obj -type f -name '*.o' | wc -l)" -ge 8
+
       - name: Validate boot image inspector syntax
         run: |
           set -euxo pipefail
@@ -225,7 +232,7 @@ jobs:
         run: |
           set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y cmake zlib1g-dev
+          sudo apt-get install -y cmake zlib1g-dev gcc-arm-linux-gnueabihf
           cp kernel/include/preset.h tools/preset.h
           cmake -S tools -B tools-build -DCMAKE_BUILD_TYPE=Release
           cmake --build tools-build --parallel 2
