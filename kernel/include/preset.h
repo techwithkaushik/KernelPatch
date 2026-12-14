@@ -27,6 +27,7 @@
 #define CONFIG_DEBUG (1 << 0)
 #define CONFIG_ANDROID (1 << 1)
 #define CONFIG_FLAG_X86_64 (1 << 2)
+#define CONFIG_FLAG_ARM32 (1 << 3)
 
 #define KP_X86_ENTRY_OFFSET 0x600
 
