@@ -43,3 +43,19 @@ int arm32_atomic_compile_check(atomic_t *value, atomic64_t *value64,
 
     return old ^ (int)addend64;
 }
+
+/* Instantiate every width-specific exclusive instruction family. */
+__attribute__((used, noinline))
+u32 arm32_cmpxchg_compile_check(u8 *byte_value, u16 *half_value, u32 *word_value,
+                                u8 byte_new, u16 half_new, u32 word_new)
+{
+    u32 result = 0;
+
+    result += xchg(byte_value, byte_new);
+    result += xchg(half_value, half_new);
+    result += xchg(word_value, word_new);
+    result += cmpxchg(byte_value, byte_new, (u8)(byte_new + 1));
+    result += cmpxchg(half_value, half_new, (u16)(half_new + 1));
+    result += cmpxchg(word_value, word_new, word_new + 1);
+    return result;
+}
