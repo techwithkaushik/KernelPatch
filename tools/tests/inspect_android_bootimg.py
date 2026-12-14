@@ -32,9 +32,9 @@ if kernel_size == 0 or kernel_end > len(data):
 kernel = data[kernel_offset:kernel_end]
 if len(kernel) >= 0x28 and kernel[0x24:0x28] == bytes((0x18, 0x28, 0x6f, 0x01)):
     kernel_format = "ARM32-zImage"
-elif len(kernel) >= 0x3c and kernel[0x38:0x3c] == b"ARM\\x64":
+elif len(kernel) >= 0x3c and kernel[0x38:0x3c] == bytes((0x41, 0x52, 0x4d, 0x64)):
     kernel_format = "ARM64-Image"
-elif kernel.startswith(b"\\x1f\\x8b"):
+elif kernel.startswith(bytes((0x1f, 0x8b))):
     kernel_format = "gzip-stream"
 elif kernel.startswith((b"\\x04\\x22\\x4d\\x18", b"\\x02\\x21\\x4c\\x18")):
     kernel_format = "LZ4-stream"
