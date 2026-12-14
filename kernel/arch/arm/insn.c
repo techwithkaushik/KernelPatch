@@ -40,6 +40,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
 
         /* A32 B/BL: cond 101 L imm24; architectural PC is address + 8. */
         if ((insn & 0x0e000000u) == 0x0a000000u) {
+            /* cond=1111 selects BLX-immediate, not A32 B/BL. */
+            if ((insn >> 28) == 0xfu)
+                return ARM32_INSN_PC_RELATIVE_UNSUPPORTED;
             uint32_t imm = insn & 0x00ffffffu;
             int32_t displacement = sign_extend(imm, 24) * 4;
             info->kind = (insn & (1u << 24)) ? ARM32_BRANCH_BL : ARM32_BRANCH_B;
