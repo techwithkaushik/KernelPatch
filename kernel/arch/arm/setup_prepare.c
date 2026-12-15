@@ -52,6 +52,45 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
     return 0;
 }
 
+/*
+ * Mirror the size/address arithmetic performed by the paging_init hook,
+ * but keep it independent of ARM64 translation-table implementation.
+ * ARMv7 Linux uses 4 KiB base pages for both short-descriptor and LPAE.
+ */
+int kp_arm32_build_map_memory_plan(const map_data_t *map,
+                                   kp_arm32_map_memory_plan_t *plan)
+{
+    uint64_t old_start_pa, reserve_size, aligned_extra, rounded_extra;
+    uint64_t allocation_size, page_size = 1ULL << 12;
+
+    if (!map || !plan || map->start_offset < 0 ||
+        map->start_size < 0 || map->start_img_size < 0 ||
+        map->extra_size < 0 || map->alloc_size < 0)
+        return -1;
+
+    if (kp_arm32_u64_add(map->kernel_pa, (uint64_t)map->start_offset,
+                         &old_start_pa) ||
+        kp_arm32_u64_add((uint64_t)map->start_img_size,
+                         (uint64_t)map->extra_size, &reserve_size) ||
+        kp_arm32_u64_add((uint64_t)map->extra_size, page_size - 1,
+                         &rounded_extra))
+        return -1;
+
+    aligned_extra = rounded_extra & ~(page_size - 1);
+    if (kp_arm32_u64_add((uint64_t)map->start_size, aligned_extra,
+                         &allocation_size) ||
+        kp_arm32_u64_add(allocation_size, (uint64_t)map->alloc_size,
+                         &allocation_size))
+        return -1;
+
+    plan->old_start_pa = old_start_pa;
+    plan->reserve_size = reserve_size;
+    plan->aligned_extra_size = aligned_extra;
+    plan->allocation_size = allocation_size;
+    plan->page_size = page_size;
+    return 0;
+}
+
 /* Freestanding byte copy: this runs before the normal runtime is available. */
 static void kp_arm32_copy_bytes(void *destination, const void *source,
                                 uint64_t size)
