@@ -64,6 +64,21 @@ jobs:
           grep -q "flush_icache_range" cache_arm32.symbols
           grep -q "__flush_dcache_area" cache_arm32.symbols
 
+      - name: Compile shared puff inflater against the AAPCS32 context routines
+        run: |
+          set -euxo pipefail
+          arm-none-eabi-gcc -std=gnu11 -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ikernel/base/puff -c kernel/base/puff/puff.c -o puff_arm32.o
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -c kernel/arch/arm/puff/setjmp.S -o puff_setjmp_arm32.o
+          arm-none-eabi-readelf -h puff_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-readelf -h puff_setjmp_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-nm -u puff_arm32.o | tee puff_arm32.undefined
+          grep -q "setjmp" puff_arm32.undefined
+          grep -q "longjmp" puff_arm32.undefined
+          arm-none-eabi-nm -g --defined-only puff_setjmp_arm32.o | grep -E "setjmp|longjmp"
+
       - name: Compile ARM32 atomic and cmpxchg APIs
         run: |
           set -euxo pipefail
