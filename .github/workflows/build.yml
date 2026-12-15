@@ -141,7 +141,8 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DANDROID_PLATFORM=android-26 \
-            -DANDROID_ABI=armeabi-v7a
+            -DANDROID_ABI=armeabi-v7a \
+            -DKP_BUILD_ANDROID_USERSPACE=OFF
           cmake --build user_deprecated/build/android-arm32 --target kpatch --parallel
           "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" user_deprecated/build/android-arm32/kpatch
           mv user_deprecated/build/android-arm32/kpatch user_deprecated/build/android-arm32/kpatch-android-arm32
