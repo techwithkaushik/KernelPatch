@@ -21,6 +21,24 @@ int kp_arm32_start_copy_size(uint64_t start_image_size, uint64_t extra_size,
 int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
                              uint64_t map_max_size, uint64_t *result);
 
+/*
+ * A physical-address-safe description of the start-image relocation.
+ * No field is a C pointer: callers must establish an appropriate virtual
+ * mapping before copying to destination_pa.
+ */
+typedef struct {
+    uint64_t source_offset;
+    uint64_t destination_pa;
+    uint64_t copy_size;
+} kp_arm32_start_copy_plan_t;
+
+int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
+                                   uint64_t kernel_pa,
+                                   uint64_t kpimg_size,
+                                   uint64_t kp_start_offset,
+                                   uint64_t link_base,
+                                   kp_arm32_start_copy_plan_t *plan);
+
 
 /*
  * Stage start metadata without casting a 64-bit physical address to a
