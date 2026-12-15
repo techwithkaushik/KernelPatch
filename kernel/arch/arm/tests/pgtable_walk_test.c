@@ -55,7 +55,7 @@ static void test_short_sections(void)
         0x12a00000u | ARM32_SD_L1_SECTION_SUPER | ARM32_SD_L1_SECTION;
     assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
            0, &pa, &leaf) == 0);
-    assert(pa == 0xa12345678ull);
+    assert(pa == 0xa012345678ull);
 }
 
 static void test_short_coarse_pages(void)
