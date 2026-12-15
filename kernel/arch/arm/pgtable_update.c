@@ -68,7 +68,7 @@ int arm32_lpae_make_block_desc(uint64_t pa, unsigned int level,
 
     if (!desc || pa >= ARM32_LPAE_PA_LIMIT ||
         (pa & ((1ull << shift) - 1ull)) != 0ull ||
-        (attrs & (address_mask | ARM32_LPAE_DESC_TYPE_MASK)) != 0ull)
+        (attrs & (ARM32_LPAE_PA_MASK | ARM32_LPAE_DESC_TYPE_MASK)) != 0ull)
         return -1;
 
     *desc = (pa & address_mask) | attrs | ARM32_LPAE_DESC_BLOCK;
