@@ -7,6 +7,7 @@ on:
     paths:
       - "kernel/arch/arm/**"
       - "kernel/Makefile"
+      - "kernel/base/setup.c"
       - "kernel/linux/arch/arm/**"
       - "kernel/include/cache.h"
       - "kernel/include/barrier.h"
