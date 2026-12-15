@@ -149,6 +149,7 @@ jobs:
           arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=vfpv3-d16 -marm -mfloat-abi=hard \
             -Wall -Wextra -Werror -static \
             kernel/arch/arm/puff/setjmp.S \
+            kernel/arch/arm/tests/setjmp_test.S \
             kernel/arch/arm/tests/setjmp_test.c \
             -o setjmp_test_arm32
           qemu-arm setjmp_test_arm32
