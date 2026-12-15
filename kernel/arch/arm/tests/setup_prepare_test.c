@@ -42,6 +42,31 @@ int main(void)
     CHECK(kp_arm32_map_backup_size(0x1000, 0x1800, 0x1000, 0) == -1);
 
 
+    /* The relocation plan keeps high LPAE physical addresses as integers. */
+    {
+        setup_preset_t setup = {0};
+        kp_arm32_start_copy_plan_t plan = {0};
+        setup.start_offset = 0x4000;
+        setup.extra_size = 0x200;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0x00000012F0000000ULL, 0x900000ULL,
+                  0x810000ULL, 0x800000ULL, &plan) == 0);
+        CHECK(plan.source_offset == 0x810000ULL);
+        CHECK(plan.destination_pa == 0x00000012F0004000ULL);
+        CHECK(plan.copy_size == 0x8F0200ULL);
+        setup.start_offset = -1;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
+        setup.start_offset = 0x4000;
+        setup.extra_size = -1;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
+        setup.extra_size = 0;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0xFFFFFFFFFFFFFFF0ULL, 0x900000,
+                  0x810000, 0x800000, &plan) == -1);
+    }
+
     /* Metadata staging mirrors the safe, pointer-explicit portion of the
      * original start_prepare path. */
     {
