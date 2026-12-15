@@ -26,6 +26,22 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
  * No field is a C pointer: callers must establish an appropriate virtual
  * mapping before copying to destination_pa.
  */
+/*
+ * Validated memory-move/reservation sizes for the ARM32 paging_init hook.
+ * All addresses and sizes stay 64-bit; this is a plan only, not a mapper.
+ */
+typedef struct {
+    uint64_t old_start_pa;
+    uint64_t reserve_size;
+    uint64_t aligned_extra_size;
+    uint64_t allocation_size;
+    uint64_t page_size;
+} kp_arm32_map_memory_plan_t;
+
+int kp_arm32_build_map_memory_plan(const map_data_t *map,
+                                   kp_arm32_map_memory_plan_t *plan);
+
+/* Physical-address-safe description of the start-image relocation. */
 typedef struct {
     uint64_t source_offset;
     uint64_t destination_pa;
