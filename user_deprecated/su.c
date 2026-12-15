@@ -33,6 +33,12 @@ enum
 };
 
 #ifdef ANDROID
+#ifndef AP_BIN_DIR
+#define AP_BIN_DIR "/data/adb/ap/bin"
+#endif
+#ifndef ADB_DIR
+#define ADB_DIR "/data/adb"
+#endif
 #define DEFAULT_SHELL "/system/bin/sh"
 #define DEFAULT_PATH "/product/bin:/apex/com.android.runtime/bin:/system/bin:/odm/bin:/vendor/bin:/usr/bin"
 #define DEFAULT_ROOT_PATH \
