@@ -126,7 +126,8 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
      * sizes before widening them to uint64_t, and keep values representable
      * when they are written back to int64_t fields.
      */
-    if (setup->map_max_size < 0 || setup->extra_size < 0 ||
+    if (setup->page_shift != 12 || setup->map_max_size < 0 ||
+        setup->extra_size < 0 ||
         setup->start_offset < 0 || setup->map_offset < 0 ||
         setup->paging_init_offset < 0)
         return -1;
