@@ -35,7 +35,7 @@ permissions:
 
 concurrency:
   group: arm32-assembly-smoke-v2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   assemble-armv7:
@@ -82,6 +82,19 @@ jobs:
           grep -q "rmemcpy32" setup1_arm32.symbols
           arm-none-eabi-objdump -d setup1_arm32.o > setup1_arm32.disassembly
           grep -q "bx" setup1_arm32.disassembly
+
+      - name: Execute ARM32 setup-stage copy routines under QEMU
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qemu-user gcc-arm-linux-gnueabihf
+          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \\
+            -Wall -Wextra -Werror -static \\
+            kernel/arch/arm/setup1.S kernel/arch/arm/tests/setup1_copy_test.c \\
+            -o setup1_copy_test_arm32
+          file setup1_copy_test_arm32 | tee setup1_copy_test.file
+          grep -q "ARM" setup1_copy_test.file
+          qemu-arm setup1_copy_test_arm32
 
       - name: Assemble AAPCS32 bootstrap copy primitives
         run: |
