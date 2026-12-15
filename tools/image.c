@@ -24,6 +24,29 @@ int is_arm32_zimage(const char *img, int32_t imglen)
     return memcmp(img + ARM32_ZIMAGE_MAGIC_OFFSET, magic, sizeof(magic)) == 0;
 }
 
+static uint32_t read_le32_unaligned(const char *p)
+{
+    const unsigned char *b = (const unsigned char *)p;
+    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) |
+           ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+}
+
+int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen)
+{
+    const int32_t header_end = 0x30;
+    if (!info || !is_arm32_zimage(img, imglen) || imglen < header_end) return -1;
+
+    /* The ARM zImage header stores linker symbols at 0x28 and 0x2c. */
+    uint32_t start = read_le32_unaligned(img + 0x28);
+    uint32_t end = read_le32_unaligned(img + 0x2c);
+    if (start == 0 || end <= start) return -1;
+
+    info->start_address = start;
+    info->end_address = end;
+    info->linked_size = end - start;
+    return 0;
+}
+
 typedef struct
 {
     union _entry
