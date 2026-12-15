@@ -24,6 +24,9 @@ setup_header_t header __section(.setup.header) = { .magic = KP_MAGIC,
 #ifdef DEBUG
                                                                    | CONFIG_DEBUG
 #endif
+#ifdef CONFIG_ARM32
+                                                                   | CONFIG_FLAG_ARM32
+#endif
                                                    ,
                                                    .compile_time = __TIME__ " " __DATE__ };
 
