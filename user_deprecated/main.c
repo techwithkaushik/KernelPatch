@@ -157,7 +157,7 @@ int main(int argc, char **argv)
         fprintf(stdout, "%x\n", version());
         break;
 
-#ifdef ANDROID
+#if defined(ANDROID) && defined(KP_BUILD_ANDROID_USERSPACE)
     case 'm':
         strcat(program_name, " sumgr");
         return sumgr_main(argc - 2, argv + 2);
