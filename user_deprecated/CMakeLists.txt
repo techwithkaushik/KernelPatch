@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.5)
 project("kpatch")
 
+# Prefer the userspace UAPI compatibility types over the kernel's
+# freestanding internal ktypes.h. Android NDK headers already define libc
+# types such as uid_t; including kernel-internal typedefs causes conflicts.
+include_directories(BEFORE "${CMAKE_CURRENT_SOURCE_DIR}/uapi")
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
