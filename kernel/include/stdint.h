@@ -33,10 +33,15 @@ typedef int8_t s8;
 typedef long ptrdiff_t;
 
 typedef unsigned long size_t;
+#if __SIZEOF_LONG__ == 4
+typedef int ssize_t;
+typedef long long intmax_t;
+typedef unsigned long long uintmax_t;
+#else
 typedef long ssize_t;
-typedef unsigned long uintptr_t;
-
 typedef long intmax_t;
 typedef unsigned long uintmax_t;
+#endif
+typedef unsigned long uintptr_t;
 
 #endif
