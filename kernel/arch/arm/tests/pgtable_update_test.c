@@ -17,6 +17,15 @@ static void test_short_descriptors(void)
     assert(d == (0x12345400u | 0x20u | ARM32_SD_L1_COARSE));
     assert(arm32_sd_make_coarse_desc(0x12345401ull, 0, &d) == -1);
 
+    assert(arm32_sd_make_large_page_desc(0x34560000ull, 0x45cu, &d) == 0);
+    assert(d == (0x34560000u | 0x45cu | ARM32_SD_L2_LARGE));
+    assert(arm32_sd_make_large_page_desc(0x34561000ull, 0, &d) == -1);
+    assert(arm32_sd_make_large_page_desc(0x100000000ull, 0, &d) == -1);
+    assert(arm32_sd_make_large_page_desc(0x34560000ull,
+           ARM32_SD_L2_LARGE_ADDR_MASK, &d) == -1);
+    assert(arm32_sd_make_large_page_desc(0x34560000ull,
+           ARM32_SD_L2_TYPE_MASK, &d) == -1);
+
     assert(arm32_sd_make_small_page_desc(0x23456000ull, 0x45cu, 1, &d) == 0);
     assert(d == (0x23456000u | 0x45cu | ARM32_SD_L2_SMALL_XN));
     assert(arm32_sd_make_small_page_desc(0x23456000ull, 0, 0, &d) == 0);
