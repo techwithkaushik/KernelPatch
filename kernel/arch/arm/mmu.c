@@ -2,7 +2,6 @@
 #include "mmu.h"
 
 #define ARM32_TTBCR_EAE (1u << 31)
-#define ARM32_TTBR_SHORT_TTBR1_MASK 0xffffc000ull
 
 int arm32_read_mmu_state(struct arm32_mmu_state *state)
 {
@@ -21,14 +20,28 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
     (void)ttbr1;
     return -1;
 #else
-    /* ARMv7-A CP15 c2: TTBCR, TTBR0 and TTBR1. MRRC reads both halves
-     * of the 64-bit register and is required for LPAE physical addresses. */
+    /* ARMv7-A CP15 c2: read TTBCR before selecting the TTBR access
+     * encoding. Short-descriptor TTBRs are 32-bit CP15 registers (MRC);
+     * LPAE exposes 64-bit TTBRs (MRRC) so PA[39:32] is not lost. */
     __asm__ volatile("mrc p15, 0, %0, c2, c0, 2"
                      : "=r"(ttbcr) : : "memory");
-    __asm__ volatile("mrrc p15, 0, %Q0, %R0, c2"
-                     : "=r"(ttbr0) : : "memory");
-    __asm__ volatile("mrrc p15, 1, %Q0, %R0, c2"
-                     : "=r"(ttbr1) : : "memory");
+
+    if (ttbcr & ARM32_TTBCR_EAE) {
+        __asm__ volatile("mrrc p15, 0, %Q0, %R0, c2"
+                         : "=r"(ttbr0) : : "memory");
+        __asm__ volatile("mrrc p15, 1, %Q0, %R0, c2"
+                         : "=r"(ttbr1) : : "memory");
+    } else {
+        uint32_t short_ttbr0;
+        uint32_t short_ttbr1;
+
+        __asm__ volatile("mrc p15, 0, %0, c2, c0, 0"
+                         : "=r"(short_ttbr0) : : "memory");
+        __asm__ volatile("mrc p15, 0, %0, c2, c0, 1"
+                         : "=r"(short_ttbr1) : : "memory");
+        ttbr0 = short_ttbr0;
+        ttbr1 = short_ttbr1;
+    }
 
     state->ttbcr = ttbcr;
     state->ttbr0 = ttbr0;
