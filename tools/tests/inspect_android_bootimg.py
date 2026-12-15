@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Read-only structural inspection of the checked-in Android boot image."""
 
-import gzip
+import zlib
 import pathlib
 import struct
 import sys
@@ -38,8 +38,11 @@ if kernel.startswith(bytes((0x1f, 0x8b))):
     try:
         # ARM32 Android boot images commonly store a gzip-compressed zImage.
         # Inspect the decompressed payload without changing the boot image.
-        kernel_payload = gzip.decompress(kernel)
-    except (OSError, EOFError) as exc:
+        # Boot image kernel regions are page-aligned and may contain non-gzip
+        # padding after the first gzip member. Decode one member only.
+        decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        kernel_payload = decoder.decompress(kernel) + decoder.flush()
+    except (zlib.error, OSError, EOFError) as exc:
         raise SystemExit(f"invalid gzip kernel segment: {exc}") from exc
 elif kernel.startswith((bytes((0x04, 0x22, 0x4d, 0x18)), bytes((0x02, 0x21, 0x4c, 0x18)))):
     compression = "lz4"
