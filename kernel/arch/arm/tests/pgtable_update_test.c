@@ -36,8 +36,10 @@ static void test_lpae_descriptors(void)
     assert(arm32_lpae_make_block_desc(0x80000000ull, 1, 0x400ull, &d) == 0);
     assert(d == (0x80000000ull | 0x400ull | ARM32_LPAE_DESC_BLOCK));
     assert(arm32_lpae_make_block_desc(0x80001000ull, 1, 0, &d) == -1);
+    assert(arm32_lpae_make_block_desc(0x80000000ull, 1, 0x1000ull, &d) == -1);
     assert(arm32_lpae_make_block_desc(0x80200000ull, 2, 0, &d) == 0);
     assert(arm32_lpae_make_block_desc(0x80201000ull, 2, 0, &d) == -1);
+    assert(arm32_lpae_make_block_desc(0x80200000ull, 2, 0x1000ull, &d) == -1);
     assert(arm32_lpae_make_block_desc(0x80000000ull, 3, 0, &d) == -1);
 
     assert(arm32_lpae_make_page_desc(0x12f123000ull, 0x740ull, &d) == 0);
