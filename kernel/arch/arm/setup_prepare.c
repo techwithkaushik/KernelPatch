@@ -30,6 +30,9 @@ int kp_arm32_start_image_size(uint64_t kpimg_size, uint64_t kp_start,
     uint64_t image_offset;
     if (kp_arm32_u64_sub(kp_start, link_base, &image_offset))
         return -1;
+    /* A zero-byte start image cannot provide an entry stub to relocate. */
+    if (image_offset >= kpimg_size)
+        return -1;
     return kp_arm32_u64_sub(kpimg_size, image_offset, result);
 }
 
