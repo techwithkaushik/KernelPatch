@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "../setup_prepare.h"
+#include "../../base/setup.h"
+#include "../../base/start.h"
 #include <stdio.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
@@ -38,6 +40,62 @@ int main(void)
     CHECK(kp_arm32_map_backup_size(0x2000, 0x1000, 0x1000, &out) == -1);
     CHECK(kp_arm32_map_backup_size(0x1000, 0x1800, 0x1000, 0) == -1);
 
-    puts("ARM32 setup 64-bit arithmetic: PASS");
+
+    /* Metadata staging mirrors the safe, pointer-explicit portion of the
+     * original start_prepare path. */
+    {
+        setup_header_t hdr = { .magic = KP_MAGIC };
+        setup_preset_t setup = {0};
+        start_preset_t start = {0};
+        map_data_t map = {0};
+        uint8_t backup[64];
+        for (unsigned int i = 0; i < sizeof(backup); ++i)
+            backup[i] = (uint8_t)(i ^ 0x5a);
+        setup.kernel_version.major = 6;
+        setup.kallsyms_lookup_name_offset = 0x12345678;
+        setup.kernel_size = 0x22000000;
+        setup.start_offset = 0x4000;
+        setup.extra_size = 0x200;
+        setup.map_offset = 0x8000;
+        setup.map_max_size = 48;
+        setup.sprintf_offset = 0x1122;
+        setup.symbol_lookup_anchor_offset = 0x3344;
+        setup.kconfig_offset = 0x5566;
+        setup.kconfig_size = 0x7788;
+        setup.btf_offset = 0x99aa;
+        setup.btf_size = 0xbbcc;
+        setup.superkey[0] = 0xa5;
+        setup.root_superkey[0] = 0x5a;
+        setup.patch_config.patch_su_config = 3;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0x00000012F0000000ULL,
+                  0x900000ULL, 0x810000ULL, 0x800000ULL,
+                  backup, 32, sizeof(backup)) == 0);
+        CHECK(start.header.magic[0] == 'K');
+        CHECK(start.kernel_version.major == 6);
+        CHECK(start.kernel_pa == 0x00000012F0000000ULL);
+        CHECK(start.kallsyms_lookup_name_offset == 0x12345678);
+        CHECK(start.kernel_size == 0x22000000);
+        CHECK(start.start_offset == 0x4000 && start.extra_size == 0x200);
+        CHECK(start.map_offset == 0x8000 && start.map_backup_len == 48);
+        CHECK(start.sprintf_offset == 0x1122);
+        CHECK(start.symbol_lookup_anchor_offset == 0x3344);
+        CHECK(start.kconfig_offset == 0x5566 && start.kconfig_size == 0x7788);
+        CHECK(start.btf_offset == 0x99aa && start.btf_size == 0xbbcc);
+        CHECK(start.superkey[0] == 0xa5 && start.root_superkey[0] == 0x5a);
+        CHECK(start.patch_config.patch_su_config == 3);
+        CHECK(start.map_backup[0] == backup[0]);
+        CHECK(start.map_backup[47] == backup[47]);
+        CHECK(map.start_img_size == 0x8f0000);
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x800000, backup, 32, 32) == -1);
+        setup.map_max_size = MAP_MAX_SIZE + 1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x800000, backup, 32, sizeof(backup)) == -1);
+    }
+
+    puts("ARM32 setup preparation helpers: PASS");
     return 0;
 }
