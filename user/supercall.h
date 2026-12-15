@@ -19,8 +19,17 @@
 /// KernelPatch version is greater than or equal to 0x0a05
 static inline long ver_and_cmd(const char *key, long cmd)
 {
+    /*
+     * AArch32 syscall arguments are 32-bit words.  The supercall dispatcher
+     * consumes the command from bits 15:0 and the 0x1158 magic from bits
+     * 31:16; the version field in bits 63:32 is available only on AArch64.
+     */
+#if __SIZEOF_LONG__ == 4
+    return (long)(0x11580000u | ((uint32_t)cmd & 0xFFFFu));
+#else
     uint32_t version_code = (MAJOR << 16) + (MINOR << 8) + PATCH;
-    return ((long)version_code << 32) | (0x1158 << 16) | (cmd & 0xFFFF);
+    return ((long)version_code << 32) | (0x1158L << 16) | (cmd & 0xFFFF);
+#endif
 }
 
 /**
