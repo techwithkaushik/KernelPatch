@@ -10,7 +10,6 @@ arm32_test_setjmp_callee_saved:
     /* Preserve this test function's caller state and keep SP 8-byte aligned. */
     push    {r4-r11, r12, lr}
     sub     sp, sp, #8
-    str     r0, [sp]
 
     mov     r4, #0x44
     mov     r5, #0x55
@@ -21,7 +20,7 @@ arm32_test_setjmp_callee_saved:
     mov     r10, #0xaa
     mov     r11, #0xbb
 
-    ldr     r0, [sp]
+    ldr     r0, =arm32_test_jmp_buf
     bl      setjmp
     cmp     r0, #0
     bne     2f
@@ -35,7 +34,7 @@ arm32_test_setjmp_callee_saved:
     mov     r9, #6
     mov     r10, #7
     mov     r11, #8
-    ldr     r0, [sp]
+    ldr     r0, =arm32_test_jmp_buf
     mov     r1, #9
     bl      longjmp
 
@@ -63,3 +62,10 @@ arm32_test_setjmp_callee_saved:
     add     sp, sp, #8
     pop     {r4-r11, r12, pc}
 .size arm32_test_setjmp_callee_saved, .-arm32_test_setjmp_callee_saved
+
+.bss
+.align 3
+.type arm32_test_jmp_buf, %object
+arm32_test_jmp_buf:
+    .space 64
+.size arm32_test_jmp_buf, .-arm32_test_jmp_buf
