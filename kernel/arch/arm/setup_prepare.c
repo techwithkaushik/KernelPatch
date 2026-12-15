@@ -61,12 +61,15 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
                                    kp_arm32_map_memory_plan_t *plan)
 {
     uint64_t old_start_pa, reserve_size, aligned_extra, rounded_extra;
-    uint64_t allocation_size, page_size = 1ULL << 12;
+    uint64_t allocation_size, page_size;
 
-    if (!map || !plan || map->start_offset < 0 ||
+    if (!map || !plan || map->page_shift != 12 || map->start_offset < 0 ||
         map->start_size < 0 || map->start_img_size < 0 ||
         map->extra_size < 0 || map->alloc_size < 0)
         return -1;
+
+    /* This backend currently targets ARMv7 Linux 4 KiB base pages only. */
+    page_size = 1ULL << map->page_shift;
 
     if (kp_arm32_u64_add(map->kernel_pa, (uint64_t)map->start_offset,
                          &old_start_pa) ||
@@ -172,6 +175,8 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
      * without having to reinterpret the packed setup preset.
      */
     map->kernel_pa = kernel_pa;
+    /* ARMv7 Linux page-table backend is explicitly 4 KiB granule. */
+    map->page_shift = 12;
     kp_arm32_copy_bytes(&map->kernel_version, &setup->kernel_version,
                         sizeof(map->kernel_version));
     map->map_offset = setup->map_offset;
