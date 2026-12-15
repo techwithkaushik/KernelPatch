@@ -1,5 +1,5 @@
 name: ARM32 assembly smoke test
-# Includes A32/Thumb branch relocation and entry-patch encoder host tests.
+# Includes A32/Thumb relocation, ARM32 start metadata staging, and ABI tests.
 
 on:
   push:
