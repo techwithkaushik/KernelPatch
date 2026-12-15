@@ -130,6 +130,34 @@ jobs:
           readelf -h tools/build/android-arm32/kptools-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
           readelf -l tools/build/android-arm32/kptools-android-arm32 | grep -q 'INTERP'
 
+      # Build the legacy userspace kpatch client for Android ARM32. Its
+      # UAPI include path is explicitly prioritized by user_deprecated/CMakeLists.txt.
+      - name: Build kpatch-android-arm32
+        run: |
+          set -euo pipefail
+          NDK=${{ steps.setup-ndk.outputs.ndk-path }}
+          cmake \
+            -S user_deprecated -B user_deprecated/build/android-arm32 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_ABI=armeabi-v7a
+          cmake --build user_deprecated/build/android-arm32 --target kpatch --parallel
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" user_deprecated/build/android-arm32/kpatch
+          mv user_deprecated/build/android-arm32/kpatch user_deprecated/build/android-arm32/kpatch-android-arm32
+          file user_deprecated/build/android-arm32/kpatch-android-arm32
+          readelf -h user_deprecated/build/android-arm32/kpatch-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
+          readelf -l user_deprecated/build/android-arm32/kpatch-android-arm32 | grep -q 'INTERP'
+
+      - name: Upload ARM32 Android kpatch client
+        if: ${{ github.ref == 'refs/heads/arm32-port' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: KernelPatch-ARM32-Android-kpatch
+          path: user_deprecated/build/android-arm32/kpatch-android-arm32
+          if-no-files-found: error
+          retention-days: 30
+
       # The deprecated userspace kpatch client is not yet compatible with the
       # current UAPI and APatch userspace sources. Do not publish a guessed or
       # partially linked ARM32 binary. Port it separately before adding the
