@@ -121,6 +121,7 @@ int main(void)
         for (unsigned int i = 0; i < sizeof(backup); ++i)
             backup[i] = (uint8_t)(i ^ 0x5a);
         setup.kernel_version.major = 6;
+        setup.page_shift = 12;
         setup.kallsyms_lookup_name_offset = 0x12345678;
         setup.kernel_size = 0x22000000;
         setup.start_offset = 0x4000;
@@ -181,6 +182,11 @@ int main(void)
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x800000, backup, 32, sizeof(backup)) == -1);
         setup.map_max_size = 48;
+        setup.page_shift = 14;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.page_shift = 12;
         setup.start_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
