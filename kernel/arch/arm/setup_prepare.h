@@ -3,6 +3,8 @@
 #define KP_ARM32_SETUP_PREPARE_H
 
 #include <stdint.h>
+#include "../../base/setup.h"
+#include "../../base/start.h"
 
 /*
  * Checked arithmetic shared by the future AArch32 setup_prepare path.
@@ -20,3 +22,19 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
                              uint64_t map_max_size, uint64_t *result);
 
 #endif
+
+/*
+ * Stage start metadata without casting a 64-bit physical address to a
+ * 32-bit C pointer. map_backup_source must already be mapped by the caller.
+ */
+int kp_arm32_prepare_start_metadata(const setup_header_t *header,
+                                    const setup_preset_t *setup,
+                                    start_preset_t *start,
+                                    map_data_t *map,
+                                    uint64_t kernel_pa,
+                                    uint64_t kpimg_size,
+                                    uint64_t kp_start_offset,
+                                    uint64_t link_base,
+                                    const void *map_backup_source,
+                                    uint64_t map_size,
+                                    uint64_t map_backup_available);
