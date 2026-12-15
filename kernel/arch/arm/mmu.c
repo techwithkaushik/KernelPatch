@@ -6,6 +6,8 @@
 int arm32_read_mmu_state(struct arm32_mmu_state *state)
 {
     uint32_t ttbcr;
+    uint32_t sctlr;
+    uint32_t dacr;
     uint64_t ttbr0;
     uint64_t ttbr1;
 
@@ -16,6 +18,8 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
     /* The register snapshot is privileged ARMv7 code. Keep the pure selector
      * host-testable without pretending host registers represent an ARM MMU. */
     (void)ttbcr;
+    (void)sctlr;
+    (void)dacr;
     (void)ttbr0;
     (void)ttbr1;
     return -1;
@@ -23,6 +27,10 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
     /* ARMv7-A CP15 c2: read TTBCR before selecting the TTBR access
      * encoding. Short-descriptor TTBRs are 32-bit CP15 registers (MRC);
      * LPAE exposes 64-bit TTBRs (MRRC) so PA[39:32] is not lost. */
+    __asm__ volatile("mrc p15, 0, %0, c1, c0, 0"
+                     : "=r"(sctlr) : : "memory");
+    __asm__ volatile("mrc p15, 0, %0, c3, c0, 0"
+                     : "=r"(dacr) : : "memory");
     __asm__ volatile("mrc p15, 0, %0, c2, c0, 2"
                      : "=r"(ttbcr) : : "memory");
 
@@ -44,6 +52,8 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
     }
 
     state->ttbcr = ttbcr;
+    state->sctlr = sctlr;
+    state->dacr = dacr;
     state->ttbr0 = ttbr0;
     state->ttbr1 = ttbr1;
     state->n = (uint8_t)(ttbcr & 7u);
@@ -52,6 +62,13 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
                         : ARM32_TRANSLATION_SHORT_DESC;
     return 0;
 #endif
+}
+
+int arm32_mmu_is_enabled(const struct arm32_mmu_state *state)
+{
+    if (!state)
+        return 0;
+    return (state->sctlr & 1u) != 0;
 }
 
 int arm32_select_mmu_root(const struct arm32_mmu_state *state,
