@@ -30,15 +30,13 @@ arm32_memcpy8:
 .type arm32_rmemcpy32, %function
 arm32_rmemcpy32:
     /* Copy complete 32-bit words from the end toward the beginning. */
-    cmp     r2, #4
-    blo     4f
-    bic     r2, r2, #3
-3:
     subs    r2, r2, #4
+    bmi     4f
+3:
     ldr     r3, [r1, r2]
     str     r3, [r0, r2]
-    cmp     r2, #0
-    bne     3b
+    subs    r2, r2, #4
+    bpl     3b
 4:
     bx      lr
 .size arm32_rmemcpy32, .-arm32_rmemcpy32
