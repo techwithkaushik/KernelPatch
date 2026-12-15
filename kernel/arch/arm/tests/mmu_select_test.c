@@ -4,6 +4,17 @@
 #include <stdint.h>
 #include "mmu.h"
 
+static void test_mmu_enable_state(void)
+{
+    struct arm32_mmu_state s = { .sctlr = 0 };
+    assert(arm32_mmu_is_enabled(&s) == 0);
+    s.sctlr = 1u;
+    assert(arm32_mmu_is_enabled(&s) != 0);
+    s.sctlr = 0x80000001u;
+    assert(arm32_mmu_is_enabled(&s) != 0);
+    assert(arm32_mmu_is_enabled(0) == 0);
+}
+
 static void test_short_descriptor_boundaries(void)
 {
     struct arm32_mmu_state s = {
@@ -79,6 +90,7 @@ static void test_reject_unsupported_or_invalid_state(void)
 
 int main(void)
 {
+    test_mmu_enable_state();
     test_short_descriptor_boundaries();
     test_zero_physical_root_is_valid();
     test_reject_unsupported_or_invalid_state();
