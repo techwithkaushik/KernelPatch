@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "../setup_prepare.h"
-#include "../../base/setup.h"
-#include "../../base/start.h"
+#include "../../../base/setup.h"
+#include "../../../base/start.h"
 #include <stdio.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
