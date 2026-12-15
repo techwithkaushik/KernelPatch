@@ -38,7 +38,7 @@ ARM32_INCLUDE := -I. -Iinclude -Ipatch/include -Ilinux -Ilinux/include \
                  -Ilinux/arch/arm/include -Ilinux/tools/arch/arm64/include
 ARM32_SRCS := base/setup.c base/puff/puff.c arch/arm/mmu.c arch/arm/pgtable_walk.c arch/arm/insn.c \
               arch/arm/insn_reloc.c arch/arm/hook_patch.c \
-              arch/arm/cache.S arch/arm/puff/setjmp.S \
+              arch/arm/cache.S arch/arm/puff/setjmp.S arch/arm/setup_primitives.S \
               arch/arm/atomic_check.c
 ARM32_OBJS := $(patsubst %.c,$(ARM32_OBJDIR)/%.o,$(filter %.c,$(ARM32_SRCS))) \
               $(patsubst %.S,$(ARM32_OBJDIR)/%.o,$(filter %.S,$(ARM32_SRCS)))
