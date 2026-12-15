@@ -2,6 +2,7 @@
 #include "../setup_prepare.h"
 #include "../../../base/setup.h"
 #include "../../../base/start.h"
+#include <stdint.h>
 #include <stdio.h>
 
 #define CHECK(expr) do { if (!(expr)) { \
