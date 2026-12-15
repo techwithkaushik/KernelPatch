@@ -64,6 +64,21 @@ jobs:
           grep -q "flush_icache_range" cache_arm32.symbols
           grep -q "__flush_dcache_area" cache_arm32.symbols
 
+      - name: Assemble AAPCS32 bootstrap copy primitives
+        run: |
+          set -euxo pipefail
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -c kernel/arch/arm/setup_primitives.S -o setup_primitives_arm32.o
+          arm-none-eabi-readelf -h setup_primitives_arm32.o | tee setup_primitives.header
+          grep -q "ELF32" setup_primitives.header
+          grep -q "ARM" setup_primitives.header
+          arm-none-eabi-nm -u setup_primitives_arm32.o | tee setup_primitives.undefined
+          test ! -s setup_primitives.undefined
+          arm-none-eabi-nm -g --defined-only setup_primitives_arm32.o | tee setup_primitives.symbols
+          grep -q "arm32_memcpy8" setup_primitives.symbols
+          grep -q "arm32_rmemcpy32" setup_primitives.symbols
+
       - name: Compile shared puff inflater against the AAPCS32 context routines
         run: |
           set -euxo pipefail
