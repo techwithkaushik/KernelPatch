@@ -66,6 +66,23 @@ jobs:
           grep -q "flush_icache_range" cache_arm32.symbols
           grep -q "__flush_dcache_area" cache_arm32.symbols
 
+      - name: Assemble ARM32 setup-stage copy routines
+        run: |
+          set -euxo pipefail
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -c kernel/arch/arm/setup1.S -o setup1_arm32.o
+          arm-none-eabi-readelf -h setup1_arm32.o | tee setup1_arm32.header
+          grep -q "ELF32" setup1_arm32.header
+          grep -q "ARM" setup1_arm32.header
+          arm-none-eabi-nm -u setup1_arm32.o | tee setup1_arm32.undefined
+          test ! -s setup1_arm32.undefined
+          arm-none-eabi-nm -g --defined-only setup1_arm32.o | tee setup1_arm32.symbols
+          grep -q "memcpy8" setup1_arm32.symbols
+          grep -q "rmemcpy32" setup1_arm32.symbols
+          arm-none-eabi-objdump -d setup1_arm32.o > setup1_arm32.disassembly
+          grep -q "bx" setup1_arm32.disassembly
+
       - name: Assemble AAPCS32 bootstrap copy primitives
         run: |
           set -euxo pipefail
