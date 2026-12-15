@@ -91,15 +91,15 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                  &backup_size) ||
         backup_size > MAP_MAX_SIZE ||
         backup_size > map_backup_available ||
-        backup_size > (uint64_t)INT64_MAX)
+        backup_size > ((uint64_t)~(uint64_t)0 >> 1))
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset,
                                   link_base, &start_image_size) ||
-        start_image_size > (uint64_t)INT64_MAX ||
+        start_image_size > ((uint64_t)~(uint64_t)0 >> 1) ||
         kp_arm32_start_copy_size(start_image_size,
                                  (uint64_t)setup->extra_size,
                                  &start_copy_size) ||
-        start_copy_size > (uint64_t)INT64_MAX)
+        start_copy_size > ((uint64_t)~(uint64_t)0 >> 1))
         return -1;
 
     kp_arm32_copy_bytes(&start->header, header, KP_HEADER_SIZE);
