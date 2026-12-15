@@ -73,6 +73,7 @@ int main(void)
         map_data_t map = {0};
         kp_arm32_map_memory_plan_t plan = {0};
         map.kernel_pa = 0x00000012F0000000ULL;
+        map.page_shift = 12;
         map.start_offset = 0x4000;
         map.start_img_size = 0x8F0000;
         map.start_size = 0x8F0000;
@@ -88,6 +89,9 @@ int main(void)
         map.extra_size = 0;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == 0);
         CHECK(plan.aligned_extra_size == 0);
+        map.page_shift = 14;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.page_shift = 12;
         map.start_offset = -1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         map.start_offset = 0;
@@ -163,6 +167,7 @@ int main(void)
         CHECK(map.alloc_size == (HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
                                  MEMORY_RW_SIZE));
         CHECK(map.paging_init_relo == 0xabc);
+        CHECK(map.page_shift == 12);
         CHECK(map.map_symbol.memblock_reserve_relo == 0x12340000ULL);
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
