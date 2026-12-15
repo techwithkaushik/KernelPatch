@@ -267,6 +267,10 @@ jobs:
           make -C kernel arm32-backend-check TARGET_COMPILE=arm-linux-gnueabihf-
           find kernel/.arm32obj -type f -name '*.o' -print | sort
           test "$(find kernel/.arm32obj -type f -name '*.o' | wc -l)" -ge 8
+          # setup_header.config_flags is a 64-bit field at offset 0x10;
+          # CONFIG_FLAG_ARM32 must be present in little-endian form.
+          arm-linux-gnueabihf-objdump -s -j .setup.header kernel/.arm32obj/base/setup.o | tee setup_header_arm32.dump
+          grep -Eq '0010[[:space:]]+08000000[[:space:]]+00000000' setup_header_arm32.dump
 
       - name: Validate boot image inspector syntax
         run: |
