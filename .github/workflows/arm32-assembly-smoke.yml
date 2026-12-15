@@ -180,6 +180,15 @@ jobs:
           arm-none-eabi-readelf -h pgtable_walk_arm32.o | grep -E "ELF32|ARM"
           arm-none-eabi-nm -u pgtable_walk_arm32.o
 
+      - name: Run ARM32 short-descriptor and LPAE page-walk tests
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
+            kernel/arch/arm/pgtable_walk.c \
+            kernel/arch/arm/tests/pgtable_walk_test.c \
+            -o pgtable_walk_test
+          ./pgtable_walk_test
+
       - name: Compile ARM32 cache API header
         run: |
           set -euxo pipefail
