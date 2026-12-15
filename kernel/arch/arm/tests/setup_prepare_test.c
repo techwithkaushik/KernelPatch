@@ -112,7 +112,18 @@ int main(void)
         CHECK(start.patch_config.patch_su_config == 3);
         CHECK(start.map_backup[0] == backup[0]);
         CHECK(start.map_backup[47] == backup[47]);
+        CHECK(map.kernel_pa == 0x00000012F0000000ULL);
+        CHECK(map.kernel_version == 6);
+        CHECK(map.map_offset == 0x8000);
+        CHECK(map.start_offset == 0x4000);
+        CHECK(map.start_size == 0x8f0000);
         CHECK(map.start_img_size == 0x8f0000);
+        CHECK(map.extra_size == 0x200);
+        CHECK(map.alloc_size == (HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
+                                 MEMORY_RW_SIZE));
+        CHECK(map.paging_init_relo == (uint64_t)setup.paging_init_offset);
+        CHECK(map.map_symbol.memblock_reserve_relo ==
+              setup.map_symbol.memblock_reserve_relo);
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x800000, backup, 32, 32) == -1);
