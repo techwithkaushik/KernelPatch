@@ -54,14 +54,11 @@ int arm32_lpae_make_block_desc(uint64_t pa, unsigned int level,
                                uint64_t attrs, uint64_t *desc)
 {
     uint64_t shift;
-    uint64_t address_mask;
 
     if (level == 1u) {
         shift = ARM32_LPAE_L1_SHIFT;
-        address_mask = ARM32_LPAE_L1_BLOCK_MASK;
     } else if (level == 2u) {
         shift = ARM32_LPAE_L2_SHIFT;
-        address_mask = ARM32_LPAE_L2_BLOCK_MASK;
     } else {
         return -1;
     }
