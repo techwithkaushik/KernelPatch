@@ -46,7 +46,7 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
                              uint64_t map_max_size, uint64_t *result)
 {
     uint64_t map_size;
-    if (kp_arm32_u64_sub(map_end, map_start, &map_size))
+    if (!result || kp_arm32_u64_sub(map_end, map_start, &map_size))
         return -1;
     *result = map_size > map_max_size ? map_size : map_max_size;
     return 0;
