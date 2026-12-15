@@ -27,6 +27,17 @@ int arm32_sd_make_coarse_desc(uint64_t table_pa, uint32_t attrs, uint32_t *desc)
     return 0;
 }
 
+int arm32_sd_make_large_page_desc(uint64_t pa, uint32_t attrs, uint32_t *desc)
+{
+    if (!desc || pa > ARM32_U32_MAX ||
+        (pa & (ARM32_SHORT_LARGE_SIZE - 1u)) != 0u ||
+        (attrs & (ARM32_SD_L2_LARGE_ADDR_MASK |
+                  ARM32_SD_L2_TYPE_MASK)) != 0u)
+        return -1;
+    *desc = (uint32_t)pa | attrs | ARM32_SD_L2_LARGE;
+    return 0;
+}
+
 int arm32_sd_make_small_page_desc(uint64_t pa, uint32_t attrs,
                                   int execute_never, uint32_t *desc)
 {
