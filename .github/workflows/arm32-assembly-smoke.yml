@@ -135,6 +135,15 @@ jobs:
           arm-none-eabi-readelf -h mmu_arm32.o | grep -E "ELF32|ARM"
           arm-none-eabi-nm -u mmu_arm32.o
 
+      - name: Run host tests for ARM32 TTBR selection policy
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
+            kernel/arch/arm/mmu.c \
+            kernel/arch/arm/tests/mmu_select_test.c \
+            -o mmu_select_test
+          ./mmu_select_test
+
       - name: Verify ARM32 setup/start structure ABI
         run: |
           set -euxo pipefail
