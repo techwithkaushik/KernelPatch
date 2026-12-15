@@ -7,6 +7,7 @@ on:
     paths:
       - "kernel/arch/arm/**"
       - "kernel/Makefile"
+      - "kernel/kpimg-arm32.lds"
       - "kernel/base/setup.c"
       - "kernel/linux/arch/arm/**"
       - "kernel/include/cache.h"
@@ -271,6 +272,68 @@ jobs:
           # CONFIG_FLAG_ARM32 must be present in little-endian form.
           arm-linux-gnueabihf-objdump -s -j .setup.header kernel/.arm32obj/base/setup.o | tee setup_header_arm32.dump
           grep -Eq '0010[[:space:]]+08000000[[:space:]]+00000000' setup_header_arm32.dump
+
+      - name: Link isolated ARM32 kpimg layout fixture
+        run: |
+          set -euxo pipefail
+          WORK="$PWD/kernel/.arm32-link-smoke"
+          mkdir -p "$WORK/arm32/base"
+          cd "$WORK"
+          cat > fixture.S <<'EOF'
+          .section .setup.header,"a"
+          .space 64
+          .section .setup.preset,"a"
+          .space 64
+          .section .setup.data,"aw"
+          .space 32
+          .section .entry.text,"ax"
+          bx lr
+          .section .setup.map,"a"
+          .space 16
+          .section .map.data,"aw"
+          .space 16
+          .section .map.text,"ax"
+          bx lr
+          .section .start.text,"ax"
+          bx lr
+          .section .start.data,"aw"
+          .space 16
+          .section .transit0.text,"ax"
+          bx lr
+          .section .transit4.text,"ax"
+          bx lr
+          .section .transit8.text,"ax"
+          bx lr
+          .section .transit12.text,"ax"
+          bx lr
+          .section .fp.transit0.text,"ax"
+          bx lr
+          .section .fp.transit4.text,"ax"
+          bx lr
+          .section .fp.transit8.text,"ax"
+          bx lr
+          .section .fp.transit12.text,"ax"
+          bx lr
+          .section .text,"ax"
+          bx lr
+          .section .data,"aw"
+          .space 16
+          .section .bss,"aw",%nobits
+          .space 16
+          EOF
+          arm-none-eabi-gcc -march=armv7-a -marm -ffreestanding -c fixture.S -o fixture.o
+          for obj in setup setup1 map map1 start hook fphook; do
+            cp fixture.o "arm32/base/$obj.o"
+          done
+          arm-none-eabi-ld -T "$GITHUB_WORKSPACE/kernel/kpimg-arm32.lds" \
+            -o kpimg-arm32-layout.elf \
+            arm32/base/setup.o arm32/base/setup1.o arm32/base/map.o \
+            arm32/base/map1.o arm32/base/start.o arm32/base/hook.o arm32/base/fphook.o
+          arm-none-eabi-readelf -h kpimg-arm32-layout.elf | tee linked.header
+          grep -q "ELF32" linked.header
+          grep -q "ARM" linked.header
+          arm-none-eabi-readelf -S kpimg-arm32-layout.elf | grep -E "\.setup.data|\.setup.text|\.setup.map|\.kp.text|\.kp.data"
+          rm -rf "$WORK"
 
       - name: Validate boot image inspector syntax
         run: |
