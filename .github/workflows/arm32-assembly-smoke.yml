@@ -88,25 +88,25 @@ jobs:
           set -euxo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-user gcc-arm-linux-gnueabihf
-          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \\
-            -Wall -Wextra -Werror -static \\
-            kernel/arch/arm/setup1.S kernel/arch/arm/tests/setup1_copy_test.c \\
+          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \
+            -Wall -Wextra -Werror -static \
+            kernel/arch/arm/setup1.S kernel/arch/arm/tests/setup1_copy_test.c \
             -o setup1_copy_test_arm32
           file setup1_copy_test_arm32 | tee setup1_copy_test.file
           grep -q "ARM" setup1_copy_test.file
           qemu-arm setup1_copy_test_arm32
-          cc -std=c11 -Wall -Wextra -Werror \\
-            kernel/arch/arm/setup_prepare.c \\
+          cc -std=c11 -Wall -Wextra -Werror \
+            kernel/arch/arm/setup_prepare.c \
             kernel/arch/arm/tests/setup_prepare_test.c -o setup_prepare_test_host
           ./setup_prepare_test_host
-          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \\
-            -Wall -Wextra -Werror -static \\
-            kernel/arch/arm/setup_prepare.c \\
-            kernel/arch/arm/tests/setup_prepare_test.c \\
+          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \
+            -Wall -Wextra -Werror -static \
+            kernel/arch/arm/setup_prepare.c \
+            kernel/arch/arm/tests/setup_prepare_test.c \
             -o setup_prepare_test_arm32
           qemu-arm setup_prepare_test_arm32
-          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \\
-            -ffreestanding -fno-builtin -Wall -Wextra -Werror \\
+          arm-linux-gnueabihf-gcc -march=armv7-a -marm -mfloat-abi=hard \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
             -c kernel/arch/arm/setup_prepare.c -o setup_prepare_arm32.o
           arm-linux-gnueabihf-readelf -h setup_prepare_arm32.o | grep -E "ELF32|ARM"
 
