@@ -143,6 +143,16 @@ jobs:
           grep -q "longjmp" puff_arm32.undefined
           arm-none-eabi-nm -g --defined-only puff_setjmp_arm32.o | grep -E "setjmp|longjmp"
 
+      - name: Execute ARM32 setjmp and longjmp under QEMU
+        run: |
+          set -euxo pipefail
+          arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=vfpv3-d16 -marm -mfloat-abi=hard \
+            -Wall -Wextra -Werror -static \
+            kernel/arch/arm/puff/setjmp.S \
+            kernel/arch/arm/tests/setjmp_test.c \
+            -o setjmp_test_arm32
+          qemu-arm setjmp_test_arm32
+
       - name: Compile ARM32 atomic and cmpxchg APIs
         run: |
           set -euxo pipefail
