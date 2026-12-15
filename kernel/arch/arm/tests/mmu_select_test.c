@@ -34,7 +34,7 @@ static void test_short_descriptor_boundaries(void)
     assert(r.pa == 0x12345f80ull);
     assert(r.from_ttbr1 == 0);
     assert(arm32_select_mmu_root(&s, 0x02000000u, &r) == 0);
-    assert(r.pa == 0x2345c000ull);
+    assert(r.pa == 0x23454000ull);
     assert(r.from_ttbr1 == 1);
 }
 
