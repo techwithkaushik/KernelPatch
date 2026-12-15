@@ -52,10 +52,10 @@ static void test_short_sections(void)
 
     /* A 16 MiB supersection carries the high PA nibble in descriptor[23:20]. */
     short_l1[arm32_sd_l1_index(va)] =
-        0x12000000u | ARM32_SD_L1_SECTION_SUPER | ARM32_SD_L1_SECTION;
+        0x12a00000u | ARM32_SD_L1_SECTION_SUPER | ARM32_SD_L1_SECTION;
     assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
            0, &pa, &leaf) == 0);
-    assert(pa == 0x012345678ull);
+    assert(pa == 0xa12345678ull);
 }
 
 static void test_short_coarse_pages(void)
