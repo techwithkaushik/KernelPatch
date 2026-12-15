@@ -20,6 +20,21 @@ __arm32_flush_icache_all:
     bx      lr
 .size __arm32_flush_icache_all, .-__arm32_flush_icache_all
 
+/*
+ * Invalidate the unified TLB on all inner-shareable observers.
+ * The caller must complete any page-table writes before calling this helper.
+ */
+.global __arm32_flush_tlb_all
+.type __arm32_flush_tlb_all, %function
+__arm32_flush_tlb_all:
+    mov     r0, #0
+    dsb     ishst
+    mcr     p15, 0, r0, c8, c3, 0      /* TLBIALLIS */
+    dsb     ish
+    isb
+    bx      lr
+.size __arm32_flush_tlb_all, .-__arm32_flush_tlb_all
+
 .global __kp_arm32_clean_dcache_area
 .type __kp_arm32_clean_dcache_area, %function
 __kp_arm32_clean_dcache_area:
