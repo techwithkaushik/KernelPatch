@@ -38,6 +38,22 @@ static void test_short_descriptor_boundaries(void)
     assert(r.from_ttbr1 == 1);
 }
 
+static void test_zero_physical_root_is_valid(void)
+{
+    struct arm32_mmu_state s = {
+        .ttbr0 = 0x000000000000003fu,
+        .ttbr1 = 0x20000000ull,
+        .n = 0,
+        .format = ARM32_TRANSLATION_SHORT_DESC,
+    };
+    struct arm32_mmu_root r = { .pa = 0xdeadbeefull };
+
+    /* TTBR0 may point at a first-level table based at physical address zero. */
+    assert(arm32_select_mmu_root(&s, 0x12345678u, &r) == 0);
+    assert(r.pa == 0);
+    assert(r.from_ttbr1 == 0);
+}
+
 static void test_reject_unsupported_or_invalid_state(void)
 {
     struct arm32_mmu_state s = {
@@ -64,6 +80,7 @@ static void test_reject_unsupported_or_invalid_state(void)
 int main(void)
 {
     test_short_descriptor_boundaries();
+    test_zero_physical_root_is_valid();
     test_reject_unsupported_or_invalid_state();
     return 0;
 }
