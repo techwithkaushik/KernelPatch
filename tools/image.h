@@ -1,19 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* 
- * Copyright (C) 2023 bmax121. All Rights Reserved.
+/*
+ * Copyright (C) 2023 KernelPatch Contributors.
  */
-
 #ifndef _KP_TOOL_IMAGE_H_
 #define _KP_TOOL_IMAGE_H_
 
 #include <stdint.h>
 
-// /arch/arm64/kernel/head.S
-
 typedef struct
 {
-    int8_t is_be; // 0: little, 1: big
-    int8_t uefi; //
+    int8_t is_be;
+    int8_t uefi;
     int32_t load_offset;
     int32_t kernel_size;
     int32_t page_shift;
@@ -21,7 +18,20 @@ typedef struct
     int32_t primary_entry_offset;
 } kernel_info_t;
 
+/*
+ * Read-only fields from the legacy 32-bit ARM zImage header.
+ * start_address/end_address are the linker symbols stored at offsets
+ * 0x28/0x2c; they are not host pointers or file offsets.
+ */
+typedef struct
+{
+    uint32_t start_address;
+    uint32_t end_address;
+    uint32_t linked_size;
+} arm32_zimage_info_t;
+
 int is_arm32_zimage(const char *img, int32_t imglen);
+int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen);
 
 int32_t get_kernel_info(kernel_info_t *kinfo, const char *img, int32_t imglen);
 int32_t kernel_resize(kernel_info_t *kinfo, char *img, int32_t size);
