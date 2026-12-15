@@ -67,6 +67,44 @@ int main(void)
                   0x810000, 0x800000, &plan) == -1);
     }
 
+    /* The paging hook reserves the old start image and calculates a
+     * page-aligned destination allocation without narrowing high PAs. */
+    {
+        map_data_t map = {0};
+        kp_arm32_map_memory_plan_t plan = {0};
+        map.kernel_pa = 0x00000012F0000000ULL;
+        map.start_offset = 0x4000;
+        map.start_img_size = 0x8F0000;
+        map.start_size = 0x8F0000;
+        map.extra_size = 0x200;
+        map.alloc_size = 0x3000;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == 0);
+        CHECK(plan.old_start_pa == 0x00000012F0004000ULL);
+        CHECK(plan.reserve_size == 0x8F0200ULL);
+        CHECK(plan.aligned_extra_size == 0x1000ULL);
+        CHECK(plan.allocation_size == 0x8F4000ULL);
+        CHECK(plan.page_size == 0x1000ULL);
+
+        map.extra_size = 0;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == 0);
+        CHECK(plan.aligned_extra_size == 0);
+        map.start_offset = -1;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.start_offset = 0;
+        map.extra_size = -1;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.extra_size = 0;
+        map.start_size = -1;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.start_size = 0x8F0000;
+        map.alloc_size = -1;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.alloc_size = 0x3000;
+        map.kernel_pa = 0xFFFFFFFFFFFFFFF0ULL;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        CHECK(kp_arm32_build_map_memory_plan(&map, 0) == -1);
+    }
+
     /* Metadata staging mirrors the safe, pointer-explicit portion of the
      * original start_prepare path. */
     {
