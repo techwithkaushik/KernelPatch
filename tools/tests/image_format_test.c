@@ -7,20 +7,46 @@
 
 bool log_enable = false;
 
+static void put_le32(char *p, uint32_t value)
+{
+    p[0] = (char)value;
+    p[1] = (char)(value >> 8);
+    p[2] = (char)(value >> 16);
+    p[3] = (char)(value >> 24);
+}
+
 int main(void)
 {
     char image[64] = { 0 };
+    arm32_zimage_info_t info = { 0 };
     static const unsigned char zimage_magic[4] = { 0x18, 0x28, 0x6f, 0x01 };
 
     assert(!is_arm32_zimage(NULL, sizeof(image)));
     assert(!is_arm32_zimage(image, 0x27));
     assert(!is_arm32_zimage(image, sizeof(image)));
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    assert(get_arm32_zimage_info(NULL, image, sizeof(image)) == -1);
 
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
     assert(is_arm32_zimage(image, sizeof(image)));
     assert(is_arm32_zimage(image, 0x28));
+    assert(get_arm32_zimage_info(&info, image, 0x2f) == -1);
+
+    put_le32(image + 0x28, 0x80008000u);
+    put_le32(image + 0x2c, 0x80100000u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
+    assert(info.start_address == 0x80008000u);
+    assert(info.end_address == 0x80100000u);
+    assert(info.linked_size == 0x000f8000u);
+
+    put_le32(image + 0x2c, 0x80008000u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image + 0x28, 0);
+    put_le32(image + 0x2c, 0x80100000u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
 
     image[0x27] ^= 0x01;
     assert(!is_arm32_zimage(image, sizeof(image)));
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     return 0;
 }
