@@ -13,6 +13,14 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
     if (!state)
         return -1;
 
+#if !defined(__arm__)
+    /* The register snapshot is privileged ARMv7 code. Keep the pure selector
+     * host-testable without pretending host registers represent an ARM MMU. */
+    (void)ttbcr;
+    (void)ttbr0;
+    (void)ttbr1;
+    return -1;
+#else
     /* ARMv7-A CP15 c2: TTBCR, TTBR0 and TTBR1. MRRC reads both halves
      * of the 64-bit register and is required for LPAE physical addresses. */
     __asm__ volatile("mrc p15, 0, %0, c2, c0, 2"
@@ -30,6 +38,7 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
                         ? ARM32_TRANSLATION_LPAE
                         : ARM32_TRANSLATION_SHORT_DESC;
     return 0;
+#endif
 }
 
 int arm32_select_mmu_root(const struct arm32_mmu_state *state,
