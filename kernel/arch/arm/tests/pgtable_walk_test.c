@@ -1,0 +1,130 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * Host-side behavioral tests for the read-only ARMv7 page-table walker.
+ * Synthetic physical addresses are translated through the supplied callback;
+ * no privileged register access or real kernel memory is involved.
+ */
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#include "pgtable.h"
+
+extern int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
+                                      uintptr_t (*phys_to_virt)(uint64_t, void *),
+                                      void *opaque, uint64_t *pa,
+                                      uint32_t *leaf_desc);
+extern int arm32_lpae_translate(uintptr_t root_va, uint32_t va,
+                                uintptr_t (*phys_to_virt)(uint64_t, void *),
+                                void *opaque, uint64_t *pa,
+                                uint64_t *leaf_desc);
+
+#define SHORT_L2_PA 0x10000000ull
+#define LPAE_L2_PA  0x30000000ull
+#define LPAE_L3_PA  0x30001000ull
+
+static uint32_t short_l1[4096] __attribute__((aligned(16384)));
+static uint32_t short_l2[256] __attribute__((aligned(1024)));
+static uint64_t lpae_l1[4] __attribute__((aligned(32)));
+static uint64_t lpae_l2[512] __attribute__((aligned(4096)));
+static uint64_t lpae_l3[512] __attribute__((aligned(4096)));
+
+static uintptr_t map_pa(uint64_t pa, void *opaque)
+{
+    (void)opaque;
+    if (pa == SHORT_L2_PA) return (uintptr_t)short_l2;
+    if (pa == LPAE_L2_PA) return (uintptr_t)lpae_l2;
+    if (pa == LPAE_L3_PA) return (uintptr_t)lpae_l3;
+    return 0;
+}
+
+static void test_short_sections(void)
+{
+    uint64_t pa = 0;
+    uint32_t leaf = 0;
+    const uint32_t va = 0x12345678u;
+
+    memset(short_l1, 0, sizeof(short_l1));
+    short_l1[arm32_sd_l1_index(va)] = 0x40000000u | ARM32_SD_L1_SECTION;
+    assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
+           0, &pa, &leaf) == 0);
+    assert(pa == 0x42345678ull);
+    assert(leaf == (0x40000000u | ARM32_SD_L1_SECTION));
+
+    /* A 16 MiB supersection carries the high PA nibble in descriptor[23:20]. */
+    short_l1[arm32_sd_l1_index(va)] =
+        0x12000000u | ARM32_SD_L1_SECTION_SUPER | ARM32_SD_L1_SECTION;
+    assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
+           0, &pa, &leaf) == 0);
+    assert(pa == 0x012345678ull);
+}
+
+static void test_short_coarse_pages(void)
+{
+    uint64_t pa = 0;
+    const uint32_t va = 0x12345678u;
+    const unsigned int l1i = arm32_sd_l1_index(va);
+    const unsigned int l2i = arm32_sd_l2_index(va);
+
+    memset(short_l1, 0, sizeof(short_l1));
+    memset(short_l2, 0, sizeof(short_l2));
+    short_l1[l1i] = (uint32_t)SHORT_L2_PA | ARM32_SD_L1_COARSE;
+    short_l2[l2i] = 0x20000000u | ARM32_SD_L2_SMALL;
+    assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
+           0, &pa, 0) == 0);
+    assert(pa == 0x20000678ull);
+
+    short_l2[l2i] = 0x21000000u | ARM32_SD_L2_LARGE;
+    assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
+           0, &pa, 0) == 0);
+    assert(pa == 0x21005678ull);
+
+    short_l1[l1i] = 0;
+    assert(arm32_short_desc_translate((uintptr_t)short_l1, va, map_pa,
+           0, &pa, 0) == -2);
+}
+
+static void test_lpae_walk(void)
+{
+    uint64_t pa = 0, leaf = 0;
+    const uint32_t va = 0x40001234u;
+
+    memset(lpae_l1, 0, sizeof(lpae_l1));
+    memset(lpae_l2, 0, sizeof(lpae_l2));
+    memset(lpae_l3, 0, sizeof(lpae_l3));
+
+    /* 1 GiB L1 block. */
+    lpae_l1[arm32_lpae_l1_index(va)] = 0x80000000ull | ARM32_LPAE_DESC_BLOCK;
+    assert(arm32_lpae_translate((uintptr_t)lpae_l1, va, map_pa,
+           0, &pa, &leaf) == 0);
+    assert(pa == 0x80001234ull);
+    assert(leaf == lpae_l1[1]);
+
+    /* L1 table -> 2 MiB L2 block. */
+    lpae_l1[1] = LPAE_L2_PA | ARM32_LPAE_DESC_TABLE;
+    lpae_l2[arm32_lpae_l2_index(va)] =
+        0x60000000ull | ARM32_LPAE_DESC_BLOCK;
+    assert(arm32_lpae_translate((uintptr_t)lpae_l1, va, map_pa,
+           0, &pa, 0) == 0);
+    assert(pa == 0x60001234ull);
+
+    /* L1 table -> L2 table -> 4 KiB L3 page. */
+    lpae_l2[arm32_lpae_l2_index(va)] = LPAE_L3_PA | ARM32_LPAE_DESC_TABLE;
+    lpae_l3[arm32_lpae_l3_index(va)] =
+        0x70000000ull | ARM32_LPAE_DESC_PAGE;
+    assert(arm32_lpae_translate((uintptr_t)lpae_l1, va, map_pa,
+           0, &pa, &leaf) == 0);
+    assert(pa == 0x70000234ull);
+    assert(leaf == lpae_l3[arm32_lpae_l3_index(va)]);
+
+    lpae_l1[1] = 0;
+    assert(arm32_lpae_translate((uintptr_t)lpae_l1, va, map_pa,
+           0, &pa, 0) == -2);
+}
+
+int main(void)
+{
+    test_short_sections();
+    test_short_coarse_pages();
+    test_lpae_walk();
+    return 0;
+}
