@@ -23,7 +23,6 @@ int main(void)
                                     0x800000ULL, &out) == 0);
     CHECK(out == 0x8F0000ULL);
     CHECK(kp_arm32_start_image_size(0x1000, 0x2000, 0x1000, &out) == -1);
-    CHECK(kp_arm32_start_image_size(0x1000, 0x2000, 0x1000, &out) == -1);
     CHECK(kp_arm32_start_image_size(0x1000, 0x0FFF, 0x1000, &out) == -1);
 
     CHECK(kp_arm32_start_copy_size(0x8F0000ULL, 0x1234ULL, &out) == 0);
