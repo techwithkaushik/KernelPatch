@@ -9,6 +9,8 @@ _Static_assert(sizeof(jmp_buf) == 64, "puff jmp_buf must remain 64 bytes");
 static jmp_buf env;
 static volatile int marker;
 
+extern int arm32_test_setjmp_callee_saved(void);
+
 static uintptr_t read_sp(void)
 {
     uintptr_t value;
@@ -39,6 +41,9 @@ int main(void)
         return 2;
     if (read_sp() != sp_before)
         return 5;
+
+    if (arm32_test_setjmp_callee_saved() != 0)
+        return 6;
 
     return 0;
 }
