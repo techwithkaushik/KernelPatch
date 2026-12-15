@@ -17,6 +17,8 @@ int main(void)
     CHECK(out == 0xFFFFF000ULL);
     CHECK(kp_arm32_u64_sub(1, 2, &out) == -1);
     CHECK(kp_arm32_u64_add(0xFFFFFFFFFFFFFFFFULL, 1, &out) == -1);
+    CHECK(kp_arm32_u64_add(1, 2, 0) == -1);
+    CHECK(kp_arm32_u64_sub(2, 1, 0) == -1);
 
     /* start_img_size = kpimg_size - (_kp_start - _link_base). */
     CHECK(kp_arm32_start_image_size(0x900000ULL, 0x810000ULL,
@@ -34,6 +36,7 @@ int main(void)
     CHECK(kp_arm32_map_backup_size(0x1000, 0x2800, 0x1000, &out) == 0);
     CHECK(out == 0x1800);
     CHECK(kp_arm32_map_backup_size(0x2000, 0x1000, 0x1000, &out) == -1);
+    CHECK(kp_arm32_map_backup_size(0x1000, 0x1800, 0x1000, 0) == -1);
 
     puts("ARM32 setup 64-bit arithmetic: PASS");
     return 0;
