@@ -124,7 +124,25 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
     kp_arm32_copy_bytes(&start->patch_config, &setup->patch_config,
                         PATCH_CONFIG_LEN);
     kp_arm32_copy_bytes(start->map_backup, map_backup_source, backup_size);
+
+    /*
+     * Stage the architecture-independent fields consumed by map_prepare().
+     * The ARM32 map backend can then focus on translation-table operations
+     * without having to reinterpret the packed setup preset.
+     */
+    map->kernel_pa = kernel_pa;
+    kp_arm32_copy_bytes(&map->kernel_version, &setup->kernel_version,
+                        sizeof(map->kernel_version));
+    map->map_offset = setup->map_offset;
+    map->start_offset = setup->start_offset;
+    map->start_size = (int64_t)start_image_size;
     map->start_img_size = (int64_t)start_image_size;
+    map->extra_size = setup->extra_size;
+    map->alloc_size = (int64_t)(HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
+                                MEMORY_RW_SIZE);
+    map->paging_init_relo = (uint64_t)setup->paging_init_offset;
+    kp_arm32_copy_bytes(&map->map_symbol, &setup->map_symbol,
+                        MAP_SYMBOL_SIZE);
     return 0;
 }
 
