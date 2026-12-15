@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Read-only structural inspection of the checked-in Android boot image."""
 
+import gzip
 import pathlib
 import struct
 import sys
@@ -30,14 +31,33 @@ if kernel_size == 0 or kernel_end > len(data):
     )
 
 kernel = data[kernel_offset:kernel_end]
-if len(kernel) >= 0x28 and kernel[0x24:0x28] == bytes((0x18, 0x28, 0x6f, 0x01)):
-    kernel_format = "ARM32-zImage"
-elif len(kernel) >= 0x3c and kernel[0x38:0x3c] == bytes((0x41, 0x52, 0x4d, 0x64)):
-    kernel_format = "ARM64-Image"
-elif kernel.startswith(bytes((0x1f, 0x8b))):
-    kernel_format = "gzip-stream"
+kernel_payload = kernel
+compression = "none"
+if kernel.startswith(bytes((0x1f, 0x8b))):
+    compression = "gzip"
+    try:
+        # ARM32 Android boot images commonly store a gzip-compressed zImage.
+        # Inspect the decompressed payload without changing the boot image.
+        kernel_payload = gzip.decompress(kernel)
+    except (OSError, EOFError) as exc:
+        raise SystemExit(f"invalid gzip kernel segment: {exc}") from exc
 elif kernel.startswith((bytes((0x04, 0x22, 0x4d, 0x18)), bytes((0x02, 0x21, 0x4c, 0x18)))):
-    kernel_format = "lz4-stream"
+    compression = "lz4"
+
+zimage_info = None
+if len(kernel_payload) >= 0x30 and kernel_payload[0x24:0x28] == bytes((0x18, 0x28, 0x6f, 0x01)):
+    start_address, end_address = struct.unpack_from("<II", kernel_payload, 0x28)
+    if start_address and end_address > start_address:
+        zimage_info = (start_address, end_address, end_address - start_address)
+        kernel_format = "ARM32-zImage"
+    else:
+        kernel_format = "ARM32-zImage-invalid-header"
+elif len(kernel_payload) >= 0x3c and kernel_payload[0x38:0x3c] == bytes((0x41, 0x52, 0x4d, 0x64)):
+    kernel_format = "ARM64-Image"
+elif compression == "gzip":
+    kernel_format = "gzip-stream (payload format unknown)"
+elif compression == "lz4":
+    kernel_format = "lz4-stream (payload not decompressed)"
 else:
     kernel_format = "unknown/raw"
 
@@ -47,6 +67,12 @@ print(f"header_version={header_version}")
 print(f"page_size={page_size}")
 print(f"kernel_offset={kernel_offset}")
 print(f"kernel_size={kernel_size}")
+print(f"compression={compression}")
 print(f"kernel_format={kernel_format}")
 print(f"kernel_prefix={kernel[:16].hex()}")
-print(f"zimage_magic_at_0x24={kernel[0x24:0x28].hex() if len(kernel) >= 0x28 else 'truncated'}")
+print(f"kernel_payload_size={len(kernel_payload)}")
+print(f"zimage_magic_at_0x24={kernel_payload[0x24:0x28].hex() if len(kernel_payload) >= 0x28 else 'truncated'}")
+if zimage_info:
+    print(f"zimage_start_address=0x{zimage_info[0]:08x}")
+    print(f"zimage_end_address=0x{zimage_info[1]:08x}")
+    print(f"zimage_linked_size=0x{zimage_info[2]:08x}")
