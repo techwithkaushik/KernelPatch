@@ -83,6 +83,8 @@ int main(void)
         setup.start_offset = 0x4000;
         setup.extra_size = 0x200;
         setup.map_offset = 0x8000;
+        setup.paging_init_offset = 0xabc;
+        setup.map_symbol.memblock_reserve_relo = 0x12340000;
         setup.map_max_size = 48;
         setup.sprintf_offset = 0x1122;
         setup.symbol_lookup_anchor_offset = 0x3344;
@@ -113,7 +115,7 @@ int main(void)
         CHECK(start.map_backup[0] == backup[0]);
         CHECK(start.map_backup[47] == backup[47]);
         CHECK(map.kernel_pa == 0x00000012F0000000ULL);
-        CHECK(map.kernel_version == 6);
+        CHECK(map.kernel_version == 0x06000000u);
         CHECK(map.map_offset == 0x8000);
         CHECK(map.start_offset == 0x4000);
         CHECK(map.start_size == 0x8f0000);
@@ -121,9 +123,8 @@ int main(void)
         CHECK(map.extra_size == 0x200);
         CHECK(map.alloc_size == (HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
                                  MEMORY_RW_SIZE));
-        CHECK(map.paging_init_relo == (uint64_t)setup.paging_init_offset);
-        CHECK(map.map_symbol.memblock_reserve_relo ==
-              setup.map_symbol.memblock_reserve_relo);
+        CHECK(map.paging_init_relo == 0xabc);
+        CHECK(map.map_symbol.memblock_reserve_relo == 0x12340000ULL);
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x800000, backup, 32, 32) == -1);
