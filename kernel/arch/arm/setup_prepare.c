@@ -51,3 +51,69 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
     *result = map_size > map_max_size ? map_size : map_max_size;
     return 0;
 }
+
+/* Freestanding byte copy: this runs before the normal runtime is available. */
+static void kp_arm32_copy_bytes(void *destination, const void *source,
+                                uint64_t size)
+{
+    volatile uint8_t *dst = (volatile uint8_t *)destination;
+    const volatile uint8_t *src = (const volatile uint8_t *)source;
+    for (uint64_t i = 0; i < size; ++i)
+        dst[i] = src[i];
+}
+
+int kp_arm32_prepare_start_metadata(const setup_header_t *header,
+                                    const setup_preset_t *setup,
+                                    start_preset_t *start,
+                                    map_data_t *map,
+                                    uint64_t kernel_pa,
+                                    uint64_t kpimg_size,
+                                    uint64_t kp_start_offset,
+                                    uint64_t link_base,
+                                    const void *map_backup_source,
+                                    uint64_t map_size,
+                                    uint64_t map_backup_available)
+{
+    uint64_t backup_size, start_image_size, start_copy_size;
+
+    if (!header || !setup || !start || !map || !map_backup_source)
+        return -1;
+    if (kp_arm32_map_backup_size(0, map_size,
+                                 (uint64_t)setup->map_max_size,
+                                 &backup_size) ||
+        backup_size > MAP_MAX_SIZE ||
+        backup_size > map_backup_available)
+        return -1;
+    if (kp_arm32_start_image_size(kpimg_size, kp_start_offset,
+                                  link_base, &start_image_size) ||
+        kp_arm32_start_copy_size(start_image_size,
+                                 (uint64_t)setup->extra_size,
+                                 &start_copy_size))
+        return -1;
+    (void)start_copy_size;
+
+    kp_arm32_copy_bytes(&start->header, header, KP_HEADER_SIZE);
+    start->kernel_version = setup->kernel_version;
+    start->kallsyms_lookup_name_offset = setup->kallsyms_lookup_name_offset;
+    start->kernel_size = setup->kernel_size;
+    start->start_offset = setup->start_offset;
+    start->extra_size = setup->extra_size;
+    start->kernel_pa = kernel_pa;
+    start->map_offset = setup->map_offset;
+    start->sprintf_offset = setup->sprintf_offset;
+    start->symbol_lookup_anchor_offset = setup->symbol_lookup_anchor_offset;
+    start->kconfig_offset = setup->kconfig_offset;
+    start->kconfig_size = setup->kconfig_size;
+    start->btf_offset = setup->btf_offset;
+    start->btf_size = setup->btf_size;
+    start->map_backup_len = (int64_t)backup_size;
+
+    kp_arm32_copy_bytes(start->superkey, setup->superkey, SUPER_KEY_LEN);
+    kp_arm32_copy_bytes(start->root_superkey, setup->root_superkey,
+                        ROOT_SUPER_KEY_HASH_LEN);
+    kp_arm32_copy_bytes(&start->patch_config, &setup->patch_config,
+                        PATCH_CONFIG_LEN);
+    kp_arm32_copy_bytes(start->map_backup, map_backup_source, backup_size);
+    map->start_img_size = (int64_t)start_image_size;
+    return 0;
+}
