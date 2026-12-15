@@ -29,6 +29,14 @@
 #include "ptrace.h"
 #include "fls_ffs.h"
 
+/* AArch64 instruction words are uint32_t even when kptools itself is
+ * compiled as a 32-bit Android executable.  Linux GENMASK_U32() implementations
+ * based on unsigned long can shift by 32..63 on AArch32; keep these masks
+ * explicitly 32-bit so the encoder has identical semantics on both ABIs.
+ */
+#define GENMASK_U32(h, l) \\
+    ((uint32_t)((UINT32_MAX >> (31u - (h))) & (UINT32_MAX << (l))))
+
 #define BUG()                                                                           \
     do {                                                                                \
         fprintf(stdout, "BUG: failure at %s:%d/%s()!\n", __FILE__, __LINE__, __func__); \
@@ -107,7 +115,7 @@ static inline uint64_t hweight64(u64 w)
  * position @h. For example
  * GENMASK_ULL(39, 21) gives us the 64bit vector 0x000000ffffe00000.
  */
-#define GENMASK(h, l) (((~0UL) << (l)) & (~0UL >> (BITS_PER_LONG - 1 - (h))))
+#define GENMASK_U32(h, l) (((~0UL) << (l)) & (~0UL >> (BITS_PER_LONG - 1 - (h))))
 #define GENMASK_ULL(h, l) (((~0ULL) << (l)) & (~0ULL >> (BITS_PER_LONG_LONG - 1 - (h))))
 
 /*
@@ -334,7 +342,7 @@ u32 aarch64_insn_decode_register(enum aarch64_insn_register_type type, u32 insn)
         return 0;
     }
 
-    return (insn >> shift) & GENMASK(4, 0);
+    return (insn >> shift) & GENMASK_U32(4, 0);
 }
 
 static u32 aarch64_insn_encode_register(enum aarch64_insn_register_type type, u32 insn, enum aarch64_insn_register reg)
@@ -369,7 +377,7 @@ static u32 aarch64_insn_encode_register(enum aarch64_insn_register_type type, u3
         return AARCH64_BREAK_FAULT;
     }
 
-    insn &= ~(GENMASK(4, 0) << shift);
+    insn &= ~(GENMASK_U32(4, 0) << shift);
     insn |= reg << shift;
 
     return insn;
@@ -397,7 +405,7 @@ static u32 aarch64_insn_encode_ldst_size(enum aarch64_insn_size_type type, u32 i
         return AARCH64_BREAK_FAULT;
     }
 
-    insn &= ~GENMASK(31, 30);
+    insn &= ~GENMASK_U32(31, 30);
     insn |= size << 30;
 
     return insn;
@@ -693,7 +701,7 @@ static u32 aarch64_insn_encode_prfm_imm(enum aarch64_insn_prfm_type type, enum a
     }
 
     /* In this case, imm5 is encoded into Rt field. */
-    insn &= ~GENMASK(4, 0);
+    insn &= ~GENMASK_U32(4, 0);
     insn |= imm_policy | (imm_target << 1) | (imm_type << 3);
 
     return insn;
@@ -793,11 +801,11 @@ u32 aarch64_insn_gen_bitfield(enum aarch64_insn_register dst, enum aarch64_insn_
 
     switch (variant) {
     case AARCH64_INSN_VARIANT_32BIT:
-        mask = GENMASK(4, 0);
+        mask = GENMASK_U32(4, 0);
         break;
     case AARCH64_INSN_VARIANT_64BIT:
         insn |= AARCH64_INSN_SF_BIT | AARCH64_INSN_N_BIT;
-        mask = GENMASK(5, 0);
+        mask = GENMASK_U32(5, 0);
         break;
     default:
         fprintf(stdout, "%s: unknown variant encoding %d\n", __func__, variant);
