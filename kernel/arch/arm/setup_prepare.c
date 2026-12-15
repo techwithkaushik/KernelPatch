@@ -78,19 +78,29 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
 
     if (!header || !setup || !start || !map || !map_backup_source)
         return -1;
+
+    /*
+     * These fields are signed in the shared on-disk ABI. Reject negative
+     * sizes before widening them to uint64_t, and keep values representable
+     * when they are written back to int64_t fields.
+     */
+    if (setup->map_max_size < 0 || setup->extra_size < 0)
+        return -1;
     if (kp_arm32_map_backup_size(0, map_size,
                                  (uint64_t)setup->map_max_size,
                                  &backup_size) ||
         backup_size > MAP_MAX_SIZE ||
-        backup_size > map_backup_available)
+        backup_size > map_backup_available ||
+        backup_size > (uint64_t)INT64_MAX)
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset,
                                   link_base, &start_image_size) ||
+        start_image_size > (uint64_t)INT64_MAX ||
         kp_arm32_start_copy_size(start_image_size,
                                  (uint64_t)setup->extra_size,
-                                 &start_copy_size))
+                                 &start_copy_size) ||
+        start_copy_size > (uint64_t)INT64_MAX)
         return -1;
-    (void)start_copy_size;
 
     kp_arm32_copy_bytes(&start->header, header, KP_HEADER_SIZE);
     start->kernel_version = setup->kernel_version;
