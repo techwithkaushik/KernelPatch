@@ -32,7 +32,7 @@ int main(void)
 
     CHECK(kp_arm32_start_copy_size(0x8F0000ULL, 0x1234ULL, &out) == 0);
     CHECK(out == 0x8F1234ULL);
-    CHECK(kp_arm32_start_copy_size(UINT64_MAX, 1, &out) == -1);
+    CHECK(kp_arm32_start_copy_size(((uint64_t)~(uint64_t)0), 1, &out) == -1);
 
     CHECK(kp_arm32_map_backup_size(0x1000, 0x1800, 0x1000, &out) == 0);
     CHECK(out == 0x1000);
