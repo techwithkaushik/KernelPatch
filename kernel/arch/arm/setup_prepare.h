@@ -21,7 +21,6 @@ int kp_arm32_start_copy_size(uint64_t start_image_size, uint64_t extra_size,
 int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
                              uint64_t map_max_size, uint64_t *result);
 
-#endif
 
 /*
  * Stage start metadata without casting a 64-bit physical address to a
@@ -38,3 +37,5 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     const void *map_backup_source,
                                     uint64_t map_size,
                                     uint64_t map_backup_available);
+
+#endif /* KP_ARM32_SETUP_PREPARE_H */
