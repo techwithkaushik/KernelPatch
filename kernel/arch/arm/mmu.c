@@ -75,5 +75,6 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
 
     root->format = state->format;
     root->from_ttbr1 = use_ttbr1;
-    return root->pa ? 0 : -1;
+    /* Physical address zero is valid for a translation-table base. */
+    return 0;
 }
