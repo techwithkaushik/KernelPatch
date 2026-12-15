@@ -130,6 +130,7 @@ static inline uint64_t arm32_lpae_table_pa(uint64_t desc)
  */
 int arm32_sd_make_section_desc(uint64_t pa, uint32_t attrs, uint32_t *desc);
 int arm32_sd_make_coarse_desc(uint64_t table_pa, uint32_t attrs, uint32_t *desc);
+int arm32_sd_make_large_page_desc(uint64_t pa, uint32_t attrs, uint32_t *desc);
 int arm32_sd_make_small_page_desc(uint64_t pa, uint32_t attrs, int execute_never,
                                   uint32_t *desc);
 int arm32_lpae_make_table_desc(uint64_t table_pa, uint64_t attrs, uint64_t *desc);
