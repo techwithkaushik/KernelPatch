@@ -82,10 +82,12 @@ int arm32_relocate_branch(uint32_t original_address, uint32_t destination_addres
     uint32_t target;
     int rc;
 
-    if (!original || !output || !output_length ||
-        (stolen_end && stolen_end < stolen_start))
+    if (!output_length)
         return ARM32_INSN_INVALID;
     *output_length = 0;
+    if (!original || !output ||
+        (stolen_end && stolen_end < stolen_start))
+        return ARM32_INSN_INVALID;
 
     rc = arm32_decode_branch(original_address, isa, original, &info);
     if (rc != ARM32_INSN_OK)
@@ -111,12 +113,15 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
     struct arm32_insn_info decoded[ARM32_RELOC_MAX_INSNS];
     uint16_t offsets[ARM32_RELOC_MAX_INSNS];
     uint8_t lengths[ARM32_RELOC_MAX_INSNS];
+    uint8_t staged[ARM32_RELOC_MAX_INSNS * 4u];
     uint32_t count = 0, offset = 0, i;
 
-    if (!input || !output || !output_length || input_length == 0 ||
-        (isa != ARM32_INSN_ARM && isa != ARM32_INSN_THUMB))
+    if (!output_length)
         return ARM32_INSN_INVALID;
     *output_length = 0;
+    if (!input || !output || input_length == 0 ||
+        (isa != ARM32_INSN_ARM && isa != ARM32_INSN_THUMB))
+        return ARM32_INSN_INVALID;
 
     if (input_length > output_capacity)
         return ARM32_INSN_NO_SPACE;
@@ -161,7 +166,7 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
         if (info->kind == ARM32_BRANCH_NONE) {
             uint32_t j;
             for (j = 0; j < lengths[i]; j++)
-                output[dst_off + j] = input[src_off + j];
+                staged[dst_off + j] = input[src_off + j];
             continue;
         }
 
@@ -192,14 +197,17 @@ int arm32_relocate_block(uint32_t original_address, uint32_t destination_address
             {
                 int rc = relocate_decoded_branch(destination_address + dst_off,
                                                  target, info,
-                                                 output + dst_off,
-                                                 output_capacity - dst_off);
+                                                 staged + dst_off,
+                                                 (uint32_t)sizeof(staged) - dst_off);
                 if (rc != ARM32_INSN_OK)
                     return rc;
             }
         }
     }
 
+    /* Publish only after every instruction and branch has relocated. */
+    for (i = 0; i < input_length; i++)
+        output[i] = staged[i];
     *output_length = input_length;
     return ARM32_INSN_OK;
 }
