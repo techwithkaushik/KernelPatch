@@ -7,12 +7,12 @@ int main(void)
     uint8_t patch[32] = {0};
     uint32_t length = 0;
 
-    assert(arm32_make_entry_patch(0x1000, 0x81234561u, ARM32_INSN_ARM,
+    assert(arm32_make_entry_patch(0x1000, 0x81234560u, ARM32_INSN_ARM,
            patch, sizeof(patch), &length) == ARM32_INSN_OK);
     assert(length == 8);
     assert(patch[0] == 0x04 && patch[1] == 0xf0 &&
            patch[2] == 0x1f && patch[3] == 0xe5);
-    assert(patch[4] == 0x61 && patch[5] == 0x45 &&
+    assert(patch[4] == 0x60 && patch[5] == 0x45 &&
            patch[6] == 0x23 && patch[7] == 0x81);
 
     assert(arm32_make_entry_patch(0x2000, 0x90001001u, ARM32_INSN_THUMB,
