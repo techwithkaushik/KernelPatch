@@ -338,6 +338,28 @@ int main(void)
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
         setup.paging_init_offset = 0xabc;
+
+        /* Reject a map backup range that crosses the kernel image boundary. */
+        setup.map_offset = setup.kernel_size - 16;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        setup.map_offset = 0x8000;
+
+        /* The patched paging_init instruction must be aligned and in-range. */
+        setup.paging_init_offset = setup.kernel_size - 2;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        setup.paging_init_offset = 0xabd;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        setup.paging_init_offset = 0xabc;
+
         setup.kernel_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
