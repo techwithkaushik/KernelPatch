@@ -20,6 +20,28 @@ static uint32_t read_le32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+/*
+ * Keep branch-target arithmetic in a wider signed domain. Unsigned 32-bit
+ * addition would silently wrap a kernel branch across the address-space edge
+ * and let the relocator emit a target unrelated to the decoded instruction.
+ */
+static int arm32_branch_target(uint32_t address, uint32_t pc_bias,
+                               int32_t displacement, int thumb,
+                               uint32_t *target)
+{
+    int64_t value;
+
+    if (!target)
+        return ARM32_INSN_INVALID;
+    *target = 0;
+    value = (int64_t)(uint64_t)address + (int64_t)pc_bias +
+            (int64_t)displacement;
+    if (value < 0 || value > (int64_t)UINT32_MAX)
+        return ARM32_INSN_INVALID;
+    *target = (uint32_t)value | (thumb ? 1u : 0u);
+    return ARM32_INSN_OK;
+}
+
 int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                         const uint8_t *bytes, struct arm32_insn_info *info)
 {
@@ -51,7 +73,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                 int32_t displacement = sign_extend(imm, 24) * 4;
                 info->kind = (insn & (1u << 24)) ? ARM32_BRANCH_BL : ARM32_BRANCH_B;
                 info->condition = (uint8_t)(insn >> 28);
-                info->target = address + 8u + (uint32_t)displacement;
+                if (arm32_branch_target(address, 8u, displacement, 0,
+                                        &info->target) != ARM32_INSN_OK)
+                    return ARM32_INSN_INVALID;
             }
             return ARM32_INSN_OK;
         }
@@ -78,16 +102,20 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                 return ARM32_INSN_NOT_BRANCH;
             info->kind = ARM32_BRANCH_CONDITIONAL;
             info->condition = (uint8_t)cond;
-            info->target = (address + 4u +
-                            (uint32_t)sign_extend(first & 0xffu, 8) * 2u) | 1u;
+            if (arm32_branch_target(address, 4u,
+                    sign_extend(first & 0xffu, 8) * 2, 1,
+                    &info->target) != ARM32_INSN_OK)
+                return ARM32_INSN_INVALID;
             return ARM32_INSN_OK;
         }
 
         /* Thumb-1 unconditional B: 11100 imm11. */
         if ((first & 0xf800u) == 0xe000u) {
             info->kind = ARM32_BRANCH_B;
-            info->target = (address + 4u +
-                            (uint32_t)sign_extend(first & 0x7ffu, 11) * 2u) | 1u;
+            if (arm32_branch_target(address, 4u,
+                    sign_extend(first & 0x7ffu, 11) * 2, 1,
+                    &info->target) != ARM32_INSN_OK)
+                return ARM32_INSN_INVALID;
             return ARM32_INSN_OK;
         }
 
@@ -107,8 +135,10 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                                ((uint32_t)(first & 0x03ffu) << 12) |
                                ((uint32_t)(second & 0x07ffu) << 1);
                 info->kind = ARM32_BRANCH_B;
-                info->target = (address + 4u +
-                                (uint32_t)sign_extend(imm, 25)) | 1u;
+                if (arm32_branch_target(address, 4u,
+                        sign_extend(imm, 25), 1,
+                        &info->target) != ARM32_INSN_OK)
+                    return ARM32_INSN_INVALID;
                 return ARM32_INSN_OK;
             }
 
@@ -122,8 +152,10 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                                    ((uint32_t)(second & 0x07ffu) << 1);
                     info->kind = ARM32_BRANCH_CONDITIONAL;
                     info->condition = (uint8_t)cond;
-                    info->target = (address + 4u +
-                                    (uint32_t)sign_extend(imm, 21)) | 1u;
+                    if (arm32_branch_target(address, 4u,
+                            sign_extend(imm, 21), 1,
+                            &info->target) != ARM32_INSN_OK)
+                        return ARM32_INSN_INVALID;
                 }
                 return ARM32_INSN_OK;
             }
