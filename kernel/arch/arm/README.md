@@ -142,7 +142,10 @@ definitions in `barrier.h`.
 AArch64 TLBI mnemonics or descriptor bit definitions. Short-descriptor and
 LPAE descriptor formats remain separate. ARMv7 TLB maintenance is backed by
 `cache.S`: local `TLBIALL`, inner-shareable `TLBIALLIS`, and per-MVA
-inner-shareable invalidation. Range invalidation falls back to a full
+inner-shareable invalidation. Executable-code range maintenance cleans data
+lines to the point of unification and uses `ICIALLUIS` for inner-shareable
+instruction-cache invalidation, because ARMv7 has no broadcast range form of
+`ICIMVAU`. Range helpers reject arithmetic wrap and avoid address-loop wrap. Range invalidation falls back to a full
 inner-shareable flush for ranges larger than 64 pages.
 
 `atomic_check.c` instantiates the MMIO, cache and TLB interfaces in the
