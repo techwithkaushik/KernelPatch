@@ -48,8 +48,12 @@ int main(void)
     CHECK(kp_arm32_phys_addr(0xFFFFFFFFFFFFFFF0ULL, 0x20ULL, &out) == -1);
     CHECK(kp_arm32_u64_sub(0x100000000ULL, 0x1000ULL, &out) == 0);
     CHECK(out == 0xFFFFF000ULL);
+    out = 99;
     CHECK(kp_arm32_u64_sub(1, 2, &out) == -1);
+    CHECK(out == 0);
+    out = 99;
     CHECK(kp_arm32_u64_add(0xFFFFFFFFFFFFFFFFULL, 1, &out) == -1);
+    CHECK(out == 0);
     CHECK(kp_arm32_u64_add(1, 2, 0) == -1);
     CHECK(kp_arm32_u64_sub(2, 1, 0) == -1);
 
@@ -61,7 +65,9 @@ int main(void)
     CHECK(kp_arm32_start_image_size(0x1000, 0x0FFF, 0x1000, &out) == -1);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x830000, &out) == 0);
     CHECK(out == 0x20000);
+    out = 99;
     CHECK(kp_arm32_start_runtime_size(0x830000, 0x810000, &out) == -1);
+    CHECK(out == 0);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x810000, &out) == -1);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x830000, 0) == -1);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x900001, &out) == 0);
@@ -75,7 +81,9 @@ int main(void)
     CHECK(out == 0x1000);
     CHECK(kp_arm32_map_backup_size(0x1000, 0x2800, 0x1000, &out) == 0);
     CHECK(out == 0x1800);
+    out = 99;
     CHECK(kp_arm32_map_backup_size(0x2000, 0x1000, 0x1000, &out) == -1);
+    CHECK(out == 0);
     CHECK(kp_arm32_map_backup_size(0x1000, 0x1800, 0x1000, 0) == -1);
 
 
@@ -131,6 +139,9 @@ int main(void)
         map.page_shift = 12;
         map.start_offset = -1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        CHECK(plan.old_start_pa == 0 && plan.reserve_size == 0 &&
+              plan.aligned_extra_size == 0 && plan.allocation_size == 0 &&
+              plan.page_size == 0);
         map.start_offset = 0;
         map.extra_size = -1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
