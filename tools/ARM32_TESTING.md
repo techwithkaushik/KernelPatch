@@ -73,3 +73,18 @@ This is a real test harness, not a claim that ARM32 boot patching is finished.
 - A passing host test does not prove device boot, root activation, or APatch compatibility.
 
 Never flash a test output. Keep an untouched copy of the original boot image and use only offline inspection until a complete, validated ARM32 payload exists.
+
+
+### AArch32 copy-routine test coverage
+
+When both `arm-linux-gnueabihf-gcc` and `qemu-arm` are installed, the runner
+builds `kernel/arch/arm/setup1.S` with the host-side test program and executes
+it under QEMU user mode. The reverse-copy test checks byte lengths that are
+not multiples of four and an overlapping destination-above-source case. This
+validates only the two standalone copy primitives; it does not validate the
+KernelPatch setup entry, relocation, linker layout, or boot flow.
+
+The setup-preparation host test also exercises the physical-address relocation
+plan using the current function signature. These are source-level tests; they
+must still be executed in a suitable host/cross environment before their
+results can be relied on.
