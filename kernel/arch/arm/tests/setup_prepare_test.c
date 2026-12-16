@@ -38,9 +38,66 @@ static int test_plan_outputs_clear_on_failure(void)
     return 0;
 }
 
+static int test_execute_start_copy(void)
+{
+    uint8_t image[32];
+    uint8_t destination[24];
+    kp_arm32_start_copy_plan_t plan = {
+        .source_offset = 4, .destination_pa = 0x100000,
+        .copy_size = 12,
+    };
+    unsigned int i;
+
+    for (i = 0; i < sizeof(image); ++i)
+        image[i] = (uint8_t)(0x40u + i);
+    memset(destination, 0xcc, sizeof(destination));
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      destination, sizeof(destination)) == 0);
+    for (i = 0; i < 12; ++i)
+        CHECK(destination[i] == image[i + 4]);
+
+    /* Reject short destination before changing even its first byte. */
+    memset(destination, 0xcc, sizeof(destination));
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      destination, 11) == -1);
+    for (i = 0; i < sizeof(destination); ++i)
+        CHECK(destination[i] == 0xcc);
+
+    plan.source_offset = 28;
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      destination, sizeof(destination)) == -1);
+    plan.source_offset = 4;
+    plan.copy_size = 0;
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      destination, sizeof(destination)) == -1);
+
+    /* Backward overlap must preserve the original source bytes. */
+    for (i = 0; i < sizeof(image); ++i)
+        image[i] = (uint8_t)i;
+    plan.source_offset = 0;
+    plan.copy_size = 16;
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      image + 4, sizeof(image) - 4) == 0);
+    for (i = 0; i < 16; ++i)
+        CHECK(image[i + 4] == (uint8_t)i);
+
+    /* Forward overlap must also have memmove semantics. */
+    for (i = 0; i < sizeof(image); ++i)
+        image[i] = (uint8_t)i;
+    plan.source_offset = 4;
+    plan.copy_size = 16;
+    CHECK(kp_arm32_execute_start_copy(&plan, image, sizeof(image),
+                                      image, sizeof(image)) == 0);
+    for (i = 0; i < 16; ++i)
+        CHECK(image[i] == (uint8_t)(i + 4));
+
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_plan_outputs_clear_on_failure() == 0);
+    CHECK(test_execute_start_copy() == 0);
     uint64_t out = 0;
     /* Preserve >32-bit LPAE physical addresses through offset arithmetic. */
     CHECK(kp_arm32_phys_addr(0x00000012F0000000ULL, 0x12345678ULL, &out) == 0);
