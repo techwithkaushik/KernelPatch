@@ -133,7 +133,24 @@ else
     skip "arm32 backend cross-compile (install arm-none-eabi-gcc)"
 fi
 
-# Optional execution of AArch32 ABI tests under QEMU user mode.
+# Compile the shared setup/start/map ABI assertions with a real 32-bit
+# AAPCS32 compiler. This is compile-only and does not require QEMU.
+if command -v arm-linux-gnueabihf-gcc >/dev/null 2>&1; then
+    if arm-linux-gnueabihf-gcc -std=c11 -Wall -Wextra -Werror -march=armv7-a \
+        -marm -mfloat-abi=hard -I"$ROOT/kernel/include" \
+        -I"$ROOT/kernel/base" -I"$ROOT/kernel/arch/arm" \
+        -c "$ROOT/kernel/arch/arm/tests/abi_layout_test.c" \
+        -o "$TMP/abi_layout_arm32.o" >"$TMP/abi_layout.build.log" 2>&1; then
+        pass "arm32_aapcs_layout_compile"
+    else
+        fail "arm32_aapcs_layout_compile"
+        cat "$TMP/abi_layout.build.log"
+    fi
+else
+    skip "AAPCS32 ABI layout compile (install arm-linux-gnueabihf-gcc)"
+fi
+
+# Optional execution of AArch32 copy routines under QEMU user mode.
 if command -v arm-linux-gnueabihf-gcc >/dev/null 2>&1 && command -v qemu-arm >/dev/null 2>&1; then
     if arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=vfpv3-d16 -marm -mfloat-abi=hard \
         -Wall -Wextra -Werror -static \
