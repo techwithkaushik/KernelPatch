@@ -459,6 +459,8 @@ int main(int argc, char *argv[])
     program_name = argv[0];
     if (argc == 3 && strcmp(argv[1], "detect-arch") == 0)
         return handle_detect_arch(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "detect-kpimg-arch") == 0)
+        return handle_detect_kpimg_arch(argv[2]);
     if (argc >= 2 && strcmp(argv[1], "dump-ota") == 0) {
         return handle_dump_ota(argv[0], argc - 1, argv + 1);
     }
