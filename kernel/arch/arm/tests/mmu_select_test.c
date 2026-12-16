@@ -92,8 +92,8 @@ static void test_zero_physical_root_is_valid(void)
 static void test_lpae_root_selection(void)
 {
     struct arm32_mmu_state s = {
-        .ttbr0 = 0x000000123450001full,
-        .ttbr1 = 0x000000234560001full,
+        .ttbr0 = 0x000000012345001full,
+        .ttbr1 = 0x000000023456001full,
         .ttbcr = (1u << 31),
         .format = ARM32_TRANSLATION_LPAE,
     };
