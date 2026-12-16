@@ -26,7 +26,8 @@ int b(uint32_t *buf, uint64_t from, uint64_t to)
 
 int32_t relo_branch_func(const char *img, int32_t func_offset)
 {
-    uint32_t inst = *(uint32_t *)(img + func_offset);
+    uint32_t inst;
+    memcpy(&inst, img + func_offset, sizeof(inst));
     int32_t relo_offset = func_offset;
     if (INSN_IS_B(inst)) {
         uint64_t imm26 = bits32(inst, 25, 0);
@@ -125,16 +126,19 @@ int64_t int_unpack(void *ptr, int32_t size, bool is_be)
     int16_t res16;
     switch (size) {
     case 8:
-        res64 = *(int64_t *)ptr;
+        memcpy(&res64, ptr, sizeof(res64));
         return swp ? i64swp(res64) : res64;
     case 4:
-        res32 = *(int32_t *)ptr;
+        memcpy(&res32, ptr, sizeof(res32));
         return swp ? i32swp(res32) : res32;
     case 2:
-        res16 = *(int16_t *)ptr;
+        memcpy(&res16, ptr, sizeof(res16));
         return swp ? i16swp(res16) : res16;
-    default:
-        return *(int8_t *)ptr;
+    default: {
+        int8_t value;
+        memcpy(&value, ptr, sizeof(value));
+        return value;
+    }
     }
 }
 
@@ -146,15 +150,18 @@ uint64_t uint_unpack(void *ptr, int32_t size, bool is_be)
     uint16_t res16;
     switch (size) {
     case 8:
-        res64 = *(uint64_t *)ptr;
+        memcpy(&res64, ptr, sizeof(res64));
         return swp ? u64swp(res64) : res64;
     case 4:
-        res32 = *(uint32_t *)ptr;
+        memcpy(&res32, ptr, sizeof(res32));
         return swp ? u32swp(res32) : res32;
     case 2:
-        res16 = *(uint16_t *)ptr;
+        memcpy(&res16, ptr, sizeof(res16));
         return swp ? u16swp(res16) : res16;
-    default:
-        return *(uint8_t *)ptr;
+    default: {
+        uint8_t value;
+        memcpy(&value, ptr, sizeof(value));
+        return value;
+    }
     }
 }
