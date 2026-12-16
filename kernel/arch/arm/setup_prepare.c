@@ -5,7 +5,10 @@
 
 int kp_arm32_u64_add(uint64_t a, uint64_t b, uint64_t *result)
 {
-    if (!result || b > KP_ARM32_U64_MAX - a)
+    if (!result)
+        return -1;
+    *result = 0;
+    if (b > KP_ARM32_U64_MAX - a)
         return -1;
     *result = a + b;
     return 0;
@@ -13,7 +16,10 @@ int kp_arm32_u64_add(uint64_t a, uint64_t b, uint64_t *result)
 
 int kp_arm32_u64_sub(uint64_t a, uint64_t b, uint64_t *result)
 {
-    if (!result || a < b)
+    if (!result)
+        return -1;
+    *result = 0;
+    if (a < b)
         return -1;
     *result = a - b;
     return 0;
@@ -28,6 +34,9 @@ int kp_arm32_start_image_size(uint64_t kpimg_size, uint64_t kp_start,
                               uint64_t link_base, uint64_t *result)
 {
     uint64_t image_offset;
+    if (!result)
+        return -1;
+    *result = 0;
     if (kp_arm32_u64_sub(kp_start, link_base, &image_offset))
         return -1;
     /* A zero-byte start image cannot provide an entry stub to relocate. */
@@ -39,7 +48,10 @@ int kp_arm32_start_image_size(uint64_t kpimg_size, uint64_t kp_start,
 int kp_arm32_start_runtime_size(uint64_t kp_start, uint64_t kp_end,
                                 uint64_t *result)
 {
-    if (!result || kp_end <= kp_start)
+    if (!result)
+        return -1;
+    *result = 0;
+    if (kp_end <= kp_start)
         return -1;
     *result = kp_end - kp_start;
     return 0;
@@ -55,7 +67,10 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
                              uint64_t map_max_size, uint64_t *result)
 {
     uint64_t map_size;
-    if (!result || kp_arm32_u64_sub(map_end, map_start, &map_size))
+    if (!result)
+        return -1;
+    *result = 0;
+    if (kp_arm32_u64_sub(map_end, map_start, &map_size))
         return -1;
     *result = map_size > map_max_size ? map_size : map_max_size;
     return 0;
@@ -82,7 +97,8 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
     if (!map || !plan || map->page_shift != 12 ||
         map->start_size <= 0 || map->start_img_size <= 0 ||
         map->start_size > map->start_img_size ||
-        map->extra_size < 0 || map->alloc_size < 0)
+        map->start_offset < 0 || map->extra_size < 0 ||
+        map->alloc_size < 0)
         return -1;
 
     /* This backend currently targets ARMv7 Linux 4 KiB base pages only. */
