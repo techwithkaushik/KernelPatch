@@ -225,7 +225,9 @@ jobs:
           rm -rf "$WORK"
 
       - name: Release
-        if: ${{ github.ref != 'refs/heads/arm32-port' }}
+        # Publish the ARM32 userspace tools together with the ARM64 kpimg
+        # from this maintained port branch. Tag builds retain normal behavior.
+        if: ${{ github.ref_type == 'tag' || github.ref == 'refs/heads/arm32-port' }}
         uses: ncipollo/release-action@v1.14.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -240,7 +242,7 @@ jobs:
             kpuser.zip
             tools/build/android/kptools-android
             tools/build/android-arm32/kptools-android-arm32
-            tools/build/android-arm32/kptools-android-arm32
+            user_deprecated/build/android-arm32/kpatch-android-arm32
             tools/build/kptools-linux
             tools/build/kptools-linux-zig
             tools/build/kptools-mac
