@@ -38,6 +38,16 @@ static int arm32_resolve_child(arm32_phys_to_virt_fn resolve,
     return ARM32_PGTABLE_OK;
 }
 
+static int arm32_mapping_within_root(const struct arm32_mmu_root *root,
+                                     uint32_t va, uint32_t shift)
+{
+    uint64_t size = 1ull << shift;
+    uint64_t start = (uint64_t)va & ~(size - 1ull);
+    uint64_t end = start + size;
+
+    return root && start >= root->va_start && end <= root->va_end;
+}
+
 static inline uint64_t arm32_short_supersection_pa(uint32_t desc)
 {
     /* ARMv7 supersection extension bits [23:20] encode PA[39:36]. */
@@ -142,10 +152,27 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
         return ARM32_PGTABLE_INVALID;
     }
 
-    return arm32_short_desc_translate_entries(root_va, va,
-                                              root->table_size / 4u,
-                                              phys_to_virt, opaque, pa,
-                                              leaf_desc);
+    {
+        uint32_t leaf = 0u;
+        int rc = arm32_short_desc_translate_entries(root_va, va,
+                    root->table_size / 4u, phys_to_virt, opaque, pa, &leaf);
+        uint32_t type = leaf & ARM32_SD_L1_TYPE_MASK;
+        uint32_t shift = (type == ARM32_SD_L1_SECTION &&
+                          (leaf & ARM32_SD_L1_SECTION_SUPER))
+                             ? ARM32_SHORT_SUPER_SHIFT
+                             : (type == ARM32_SD_L1_SECTION
+                                    ? ARM32_SHORT_L1_SHIFT
+                                    : ((leaf & ARM32_SD_L2_TYPE_MASK) ==
+                                       ARM32_SD_L2_LARGE
+                                           ? ARM32_SHORT_LARGE_SHIFT
+                                           : ARM32_PAGE_SHIFT));
+        if (rc == ARM32_PGTABLE_OK &&
+            !arm32_mapping_within_root(root, va, shift))
+            return ARM32_PGTABLE_INVALID;
+        if (leaf_desc)
+            *leaf_desc = leaf;
+        return rc;
+    }
 }
 
 int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
@@ -190,6 +217,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
         if (!arm32_lpae_desc_valid(desc))
             return ARM32_PGTABLE_UNMAPPED;
         if (arm32_lpae_desc_is_block(desc, 1u)) {
+            if (!arm32_mapping_within_root(root, va, ARM32_LPAE_L1_SHIFT))
+                return ARM32_PGTABLE_INVALID;
             *pa = (desc & ARM32_LPAE_L1_BLOCK_MASK) |
                   ((uint64_t)va & ((1ull << ARM32_LPAE_L1_SHIFT) - 1ull));
             if (leaf_desc) *leaf_desc = desc;
@@ -217,6 +246,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
         if (!arm32_lpae_desc_valid(desc))
             return ARM32_PGTABLE_UNMAPPED;
         if (arm32_lpae_desc_is_block(desc, 2u)) {
+            if (!arm32_mapping_within_root(root, va, ARM32_LPAE_L2_SHIFT))
+                return ARM32_PGTABLE_INVALID;
             *pa = (desc & ARM32_LPAE_L2_BLOCK_MASK) |
                   ((uint64_t)va & ((1ull << ARM32_LPAE_L2_SHIFT) - 1ull));
             if (leaf_desc) *leaf_desc = desc;
@@ -237,6 +268,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     desc = table[arm32_lpae_l3_index(va)];
     if (!arm32_lpae_desc_is_page(desc, 3u))
         return ARM32_PGTABLE_UNMAPPED;
+    if (!arm32_mapping_within_root(root, va, ARM32_PAGE_SHIFT))
+        return ARM32_PGTABLE_INVALID;
     *pa = (desc & ARM32_LPAE_L3_PAGE_MASK) |
           ((uint64_t)va & (ARM32_PAGE_SIZE - 1u));
     if (leaf_desc) *leaf_desc = desc;
