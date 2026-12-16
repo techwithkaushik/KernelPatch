@@ -83,12 +83,13 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
 
     if (kp_arm32_u64_add(map->kernel_pa, (uint64_t)map->start_offset,
                          &old_start_pa) ||
-        kp_arm32_u64_add(old_start_pa, (uint64_t)map->start_img_size,
-                         &old_start_end_pa) ||
         kp_arm32_u64_add((uint64_t)map->start_img_size,
                          (uint64_t)map->extra_size, &reserve_size) ||
         kp_arm32_u64_add((uint64_t)map->extra_size, page_size - 1,
                          &rounded_extra))
+        return -1;
+
+    if (kp_arm32_u64_add(old_start_pa, reserve_size, &old_start_end_pa))
         return -1;
 
     aligned_extra = rounded_extra & ~(page_size - 1);
@@ -159,6 +160,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     &runtime_size) ||
         kp_arm32_u64_sub(kp_end_offset, link_base, &kp_end_image_offset) ||
         kp_end_image_offset > kpimg_size ||
+        runtime_size > start_image_size ||
         runtime_size > ((uint64_t)~(uint64_t)0 >> 1) ||
         start_image_size > ((uint64_t)~(uint64_t)0 >> 1) ||
         kp_arm32_start_copy_size(start_image_size,
