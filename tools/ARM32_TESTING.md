@@ -21,7 +21,7 @@ The inspector reads the Android boot header and kernel segment. It does not patc
 
 ## What is tested
 
-- setup/start metadata arithmetic and copy-plan bounds
+- setup/start metadata arithmetic and copy-plan bounds, including stale-output clearing and rejection of negative signed offsets/sizes
 - short-descriptor and LPAE TTBR/root selection policy
 - short-descriptor and LPAE descriptor encoding
 - physical table-memory resolver bounds and alignment
