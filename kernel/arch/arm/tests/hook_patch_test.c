@@ -32,6 +32,10 @@ int main(void)
         assert(length == 0);
         for (i = 0; i < sizeof(patch); i++) assert(patch[i] == 0x5a);
     }
+    /* The rejected calls above intentionally clear length; rebuild the
+     * valid Thumb patch before checking its bytes. */
+    assert(arm32_make_entry_patch(0x2000, 0x90001001u, ARM32_INSN_THUMB,
+           patch, sizeof(patch), &length) == ARM32_INSN_OK);
     assert(length == 8);
     assert(patch[0] == 0xdf && patch[1] == 0xf8 &&
            patch[2] == 0x00 && patch[3] == 0xf0);
