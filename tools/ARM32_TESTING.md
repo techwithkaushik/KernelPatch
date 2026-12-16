@@ -30,6 +30,27 @@ The inspector reads the Android boot header and kernel segment. It does not patc
 - A32/Thumb branch relocation and trampoline encoding
 - ARM32 zImage header/entry-branch parser
 - read-only Android boot-image structure inspection
+- Python syntax checks for the source-readiness and ELF audit utilities
+
+## Readiness and linked-ELF audits
+
+The source audit lists full-payload integration blockers without changing files:
+
+```sh
+python3 tools/arm32-port-audit.py --strict
+```
+
+After a genuine ARM32 static ELF has been linked (not before), inspect its
+architecture, entry alignment, dynamic sections, relocation sections, and
+unresolved global/weak symbols:
+
+```sh
+python3 tools/arm32-elf-audit.py path/to/kpimg-arm32.elf
+```
+
+The ELF audit does not prove that the entry contract, relocation semantics,
+runtime mapping, or boot flow are correct. It is an additional structural
+gate, not a replacement for emulation and device validation.
 
 ## Optional stronger checks
 
