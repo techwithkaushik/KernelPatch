@@ -165,7 +165,7 @@ int main(void)
                   backup, 32, sizeof(backup)) == 0);
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x990000, 0x800000, backup, 32,
+                  0x810000, 0x1100001, 0x800000, backup, 32,
                   sizeof(backup)) == -1);
         CHECK(start.header.magic[0] == 'K');
         CHECK(start.kernel_version.major == 6);
