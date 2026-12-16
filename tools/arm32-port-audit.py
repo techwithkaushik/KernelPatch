@@ -42,6 +42,7 @@ def main() -> int:
         setup_c = read(root, "kernel/base/setup.c")
         makefile = read(root, "kernel/Makefile")
         patch_c = read(root, "tools/patch.c")
+        hook_h = read(root, "kernel/include/hook.h")
         image_c = read(root, "tools/image.c")
     except RuntimeError as exc:
         print(f"AUDIT ERROR: {exc}", file=sys.stderr)
@@ -82,6 +83,11 @@ def main() -> int:
         blockers.append("isolated ARM32 backend compile target changed; review build gating")
     else:
         blockers.append("ARM32 Makefile target is only an isolated backend object check")
+
+    if '"#error \\"CONFIG_ARM32 hook ABI is not implemented"' in hook_h or "CONFIG_ARM32 hook ABI is not implemented" in hook_h:
+        blockers.append("shared hook-chain ABI and transit engine are not ported to AAPCS32")
+    else:
+        print("PASS: shared hook header has no ARM32 fail-closed guard; review its ABI before use")
 
     if "ARM32 patching is not integrated yet" in patch_c:
         blockers.append("host patcher intentionally rejects ARM32 zImage payloads")
