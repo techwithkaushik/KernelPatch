@@ -84,7 +84,7 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
             return ARM32_INSN_OK;
         }
 
-        if (((insn & 0x0c000000u) == 0u && (insn & (1u << 25)) &&
+        if (((insn & 0x0c000000u) == 0u &&
              ((insn >> 16) & 0xfu) == 15u) ||
             ((insn & 0x0c000000u) == 0x04000000u &&
              ((insn >> 16) & 0xfu) == 15u))
