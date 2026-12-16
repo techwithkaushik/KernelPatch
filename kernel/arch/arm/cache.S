@@ -56,7 +56,8 @@ __arm32_flush_tlb_local:
 __kp_arm32_clean_dcache_area:
     cmp     r1, #0
     bxeq    lr
-    add     r1, r0, r1                  /* exclusive end */
+    adds    r1, r0, r1                  /* exclusive end */
+    bcs     8f                          /* reject pointer + length wrap */
     mrc     p15, 0, r2, c0, c0, 1      /* CTR */
     ubfx    r2, r2, #16, #4            /* DminLine */
     mov     r3, #4
@@ -79,7 +80,8 @@ __kp_arm32_clean_dcache_area:
 __flush_dcache_area:
     cmp     r1, #0
     bxeq    lr
-    add     r1, r0, r1                  /* exclusive end */
+    adds    r1, r0, r1                  /* exclusive end */
+    bcs     10f                         /* reject pointer + length wrap */
     mrc     p15, 0, r2, c0, c0, 1      /* CTR */
     ubfx    r2, r2, #16, #4            /* DminLine */
     mov     r3, #4
@@ -95,6 +97,8 @@ __flush_dcache_area:
 4:
     dsb     ish
     bx      lr
+10:
+    bx      lr
 .size __flush_dcache_area, .-__flush_dcache_area
 
 .global flush_icache_range
@@ -103,10 +107,8 @@ flush_icache_range:
     /* Empty or wrapped ranges are rejected without touching cache state. */
     cmp     r1, r0
     bls     8f
-    adds    r2, r0, r1
-    bcs     8f
     push    {r4, lr}
-    mov     r4, r2                      /* exclusive end */
+    mov     r4, r1                      /* exclusive end */
 
     /*
      * Clean modified data to the point of unification. Then invalidate all
