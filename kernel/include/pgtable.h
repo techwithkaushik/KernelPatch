@@ -199,9 +199,14 @@ static inline void flush_tlb_all(void)
 
 static inline void flush_tlb_kernel_page(uint64_t addr)
 {
+    if (addr > 0xffffffffull) {
+        /* Never truncate a non-AArch32 VA into an unrelated MVA. */
+        flush_tlb_all();
+        return;
+    }
     uint32_t mva = (uint32_t)addr & 0xfffff000u;
     dsb(ishst);
-    /* TLBI MVA, all ASIDs, inner-shareable. */
+    /* Kernel mappings are global; ASID zero is ignored for global entries. */
     asm volatile("mcr p15, 0, %0, c8, c3, 1" :: "r"(mva) : "memory");
     dsb(ish);
     isb();
