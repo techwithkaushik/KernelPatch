@@ -47,7 +47,9 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
     if (!fp) tools_log_errno_exit("open file %s\n", path);
 
     if (fseek(fp, 0, SEEK_END) != 0) {
+        int saved_errno = errno ? errno : EIO;
         fclose(fp);
+        errno = saved_errno;
         tools_log_errno_exit("seek file %s\n", path);
     }
 
@@ -58,7 +60,9 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
     }
 
     if (fseek(fp, 0, SEEK_SET) != 0) {
+        int saved_errno = errno ? errno : EIO;
         fclose(fp);
+        errno = saved_errno;
         tools_log_errno_exit("rewind file %s\n", path);
     }
 
@@ -72,7 +76,9 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
     size_t alloc_len = aligned_len ? (size_t)aligned_len : 1;
     char *buf = (char *)malloc(alloc_len);
     if (!buf) {
+        int saved_errno = errno ? errno : ENOMEM;
         fclose(fp);
+        errno = saved_errno;
         tools_log_errno_exit("allocate buffer for %s\n", path);
     }
 
