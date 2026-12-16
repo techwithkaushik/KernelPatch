@@ -289,7 +289,9 @@ jobs:
     uses: ./.github/workflows/build-lkm.yml
 
   Release-lkm:
-    if: ${{ github.ref != 'refs/heads/arm32-port' }}
+    # Keep the original ARM64 LKM payloads available to the ARM32 manager build.
+    # Append/update only the .ko assets on arm32-port; do not replace the
+    # existing kpimg/kptools release assets published by the main Release job.
     needs: Build-lkm
     runs-on: ubuntu-latest
     permissions:
@@ -317,5 +319,5 @@ jobs:
           artifacts: |
             lkm-out/*kernelpatch.ko
           allowUpdates: true
-          replacesArtifacts: true
+          replacesArtifacts: ${{ github.ref != 'refs/heads/arm32-port' }}
 
