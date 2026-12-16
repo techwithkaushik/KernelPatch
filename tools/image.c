@@ -37,13 +37,31 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
     if (!info || !is_arm32_zimage(img, imglen) || imglen < header_end) return -1;
 
     /* The ARM zImage header stores linker symbols at 0x28 and 0x2c. */
+    /*
+     * A legacy ARM zImage begins with an A32 unconditional/conditional
+     * branch to its decompressor entry. The architectural PC seen by this
+     * instruction is image_base + 8. Refuse Thumb, BLX, and non-branch
+     * opcodes rather than treating a magic-only match as a valid image.
+     */
+    uint32_t branch = read_le32_unaligned(img);
+    uint32_t opcode = (branch >> 25) & 7u;
+    uint32_t condition = branch >> 28;
+    int32_t displacement = (int32_t)(branch << 8) >> 6;
+    int64_t target = 8 + (int64_t)displacement;
     uint32_t start = read_le32_unaligned(img + 0x28);
     uint32_t end = read_le32_unaligned(img + 0x2c);
-    if (start == 0 || end <= start) return -1;
+
+    if (opcode != 5u || condition == 0xfu || target < header_end ||
+        target >= imglen || (target & 3) != 0)
+        return -1;
+    if (start == 0 || end <= start || (start & 3u) || (end & 3u))
+        return -1;
 
     info->start_address = start;
     info->end_address = end;
     info->linked_size = end - start;
+    info->entry_branch = branch;
+    info->entry_offset = (uint32_t)target;
     return 0;
 }
 
