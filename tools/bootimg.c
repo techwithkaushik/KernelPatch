@@ -101,25 +101,28 @@ static int find_dtb_offset(const uint8_t *buf, unsigned int sz) {
     const uint8_t *curr = buf;
     const uint8_t *end = buf + sz;
 
-    while (curr < end - sizeof(struct fdt_header)) {
-        curr = memmem(curr, end - curr, DTB_MAGIC, 4);
+    while ((size_t)(end - curr) >= sizeof(struct fdt_header)) {
+        curr = memmem(curr, (size_t)(end - curr), DTB_MAGIC, 4);
         if (curr == NULL) return -1;
 
-        struct fdt_header *fdt_hdr = (struct fdt_header *)curr;
-        uint32_t totalsize = fdt32_to_cpu(fdt_hdr->totalsize);
-        uint32_t off_dt_struct = fdt32_to_cpu(fdt_hdr->off_dt_struct);
-        if (totalsize > (uint32_t)(end - curr) || totalsize <= 0x48) {
+        size_t remaining = (size_t)(end - curr);
+        struct fdt_header fdt_hdr;
+        /* Boot images may place the DTB at an unaligned byte offset. */
+        memcpy(&fdt_hdr, curr, sizeof(fdt_hdr));
+        uint32_t totalsize = fdt32_to_cpu(fdt_hdr.totalsize);
+        uint32_t off_dt_struct = fdt32_to_cpu(fdt_hdr.off_dt_struct);
+        if (totalsize > remaining || totalsize <= 0x48 ||
+            off_dt_struct > totalsize - sizeof(uint32_t)) {
             curr += 4;
             continue;
         }
 
-        //  FDT_BEGIN_NODE (0x00000001)
-        if (curr + off_dt_struct + 4 <= end) {
-            uint32_t *tag = (uint32_t *)(curr + off_dt_struct);
-            if (fdt32_to_cpu(*tag) == 0x00000001) {
-                return (int)(curr - buf);
-            }
-        }
+        /* FDT_BEGIN_NODE (0x00000001), read without unaligned access. */
+        uint32_t tag;
+        memcpy(&tag, curr + off_dt_struct, sizeof(tag));
+        if (fdt32_to_cpu(tag) == 0x00000001)
+            return (int)(curr - buf);
+
         curr += 4;
     }
     return -1;
