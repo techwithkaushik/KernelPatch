@@ -801,14 +801,16 @@ static int read_boot_kernel_segment(const char *path, uint8_t **data_out, uint32
         return -2;
     }
 
-    uint32_t page = hdr.page_size;
-    if (page < 512 || page > 65536 || (page & (page - 1)) || !hdr.kernel_size) {
-        tools_loge("Invalid boot image page size or empty kernel segment\n");
+    uint32_t header_version = hdr.unused[0];
+    uint32_t page = (header_version >= 3 && header_version <= 10) ? 4096 : hdr.page_size;
+    if (page < 512 || page > 65536 || (page & (page - 1)) ||
+        hdr.kernel_size < sizeof(compress_head)) {
+        tools_loge("Invalid boot image page size or undersized kernel segment\n");
         fclose(fp);
         return -2;
     }
-    uint32_t offset = hdr.unused[0] >= 3 ? 4096 : page;
-    if (hdr.unused[0] > 10) offset = page;
+    uint32_t offset = header_version >= 3 ? 4096 : page;
+    if (header_version > 10) offset = page;
     if ((uint64_t)offset + hdr.kernel_size > (uint64_t)LONG_MAX) {
         tools_loge("Kernel segment exceeds supported 32-bit file offsets\n");
         fclose(fp);
