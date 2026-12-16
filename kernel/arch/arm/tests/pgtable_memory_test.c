@@ -9,7 +9,8 @@ struct fixture {
     uint32_t expected_size;
     unsigned int calls;
     int return_null;
-    unsigned char memory[4096];
+    int misalign;
+    unsigned char memory[4096] __attribute__((aligned(4096)));
 };
 
 static void *fixture_map(uint64_t pa, uint32_t size, void *opaque)
@@ -18,7 +19,9 @@ static void *fixture_map(uint64_t pa, uint32_t size, void *opaque)
     f->calls++;
     assert(pa == f->expected_pa);
     assert(size == f->expected_size);
-    return f->return_null ? NULL : f->memory;
+    if (f->return_null)
+        return NULL;
+    return f->misalign ? (void *)(f->memory + 1u) : f->memory;
 }
 
 static void test_valid_mapping(void)
@@ -88,6 +91,19 @@ static void test_entry_address(void)
                                      NULL) == -1);
 }
 
+static void test_misaligned_mapping(void)
+{
+    struct fixture f = { .expected_pa = 0x4000ull,
+                         .expected_size = 1024u,
+                         .misalign = 1 };
+    void *va = NULL;
+
+    assert(arm32_resolve_table_memory(f.expected_pa, f.expected_size, 1024u,
+                                      fixture_map, &f, &va) == -1);
+    assert(va == NULL);
+    assert(f.calls == 1u);
+}
+
 static void test_null_mapping(void)
 {
     struct fixture f = { .expected_pa = 0x8000ull,
@@ -106,6 +122,7 @@ int main(void)
     test_valid_mapping();
     test_reject_invalid_inputs();
     test_null_mapping();
+    test_misaligned_mapping();
     test_entry_address();
     return 0;
 }
