@@ -72,7 +72,14 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
     uint64_t old_start_pa, old_start_end_pa, reserve_size;
     uint64_t aligned_extra, rounded_extra, allocation_size, page_size;
 
-    if (!map || !plan || map->page_shift != 12 || map->start_offset < 0 ||
+    if (plan) {
+        plan->old_start_pa = 0;
+        plan->reserve_size = 0;
+        plan->aligned_extra_size = 0;
+        plan->allocation_size = 0;
+        plan->page_size = 0;
+    }
+    if (!map || !plan || map->page_shift != 12 ||
         map->start_size <= 0 || map->start_img_size <= 0 ||
         map->start_size > map->start_img_size ||
         map->extra_size < 0 || map->alloc_size < 0)
@@ -231,6 +238,11 @@ int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
 {
     uint64_t image_size, copy_size, destination, destination_end, source_end;
 
+    if (plan) {
+        plan->source_offset = 0;
+        plan->destination_pa = 0;
+        plan->copy_size = 0;
+    }
     if (!setup || !plan || setup->start_offset < 0 || setup->extra_size < 0)
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset, link_base,
