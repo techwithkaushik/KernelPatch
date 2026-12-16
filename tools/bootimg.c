@@ -1910,7 +1910,17 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     } else {
         rest_data_size = 0;
     }
-    fclose(f_orig);
+    if (fclose(f_orig) != 0) {
+        tools_loge("Failed closing original boot image %s after reading payload\n", orig_boot_path);
+        if (compressed_buf) free(compressed_buf);
+        if (extracted_dtb) free(extracted_dtb);
+        if (rest_buf) free(rest_buf);
+        if (tail_buf) free(tail_buf);
+        free(orig_vbmeta);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -3;
+    }
 
     // Keep the original image size unless the repacked kernel, non-zero tail,
     // full AVB metadata (including trailing zeros), pinned trailer, or AVB footer needs more room.
