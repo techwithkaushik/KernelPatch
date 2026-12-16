@@ -44,7 +44,13 @@ int main(void)
     assert(info.entry_offset == 0x30u);
 
     put_le32(image + 0x2c, 0x80008000u);
+    info = (arm32_zimage_info_t) {
+        .start_address = 1, .end_address = 2, .linked_size = 3,
+        .entry_branch = 4, .entry_offset = 5,
+    };
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    assert(info.start_address == 0 && info.end_address == 0);
+    assert(info.linked_size == 0 && info.entry_branch == 0 && info.entry_offset == 0);
     put_le32(image + 0x2c, 0x80100000u);
     put_le32(image, 0xeafffffau); /* Branch target before header. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
