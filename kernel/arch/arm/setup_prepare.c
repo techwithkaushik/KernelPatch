@@ -149,6 +149,24 @@ static void kp_arm32_zero_bytes(void *destination, uint64_t size)
         dst[i] = 0;
 }
 
+static int kp_arm32_validate_payload_header(const setup_header_t *header)
+{
+    static const char expected_magic[MAGIC_LEN] = KP_MAGIC;
+
+    if (!header)
+        return -1;
+    for (uint32_t i = 0; i < MAGIC_LEN; ++i) {
+        if (header->magic[i] != expected_magic[i])
+            return -1;
+    }
+
+    /* Never stage metadata from a payload built for another architecture. */
+    if ((header->config_flags & CONFIG_FLAG_ARM32) == 0u ||
+        (header->config_flags & CONFIG_FLAG_X86_64) != 0u)
+        return -1;
+    return 0;
+}
+
 int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     const setup_preset_t *setup,
                                     start_preset_t *start,
@@ -173,7 +191,8 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         kp_arm32_zero_bytes(start, sizeof(*start));
     if (map)
         kp_arm32_zero_bytes(map, sizeof(*map));
-    if (!header || !setup || !start || !map || !map_backup_source)
+    if (!header || !setup || !start || !map || !map_backup_source ||
+        kp_arm32_validate_payload_header(header) != 0)
         return -1;
 
     /*
