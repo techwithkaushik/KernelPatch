@@ -89,7 +89,12 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
         fclose(fp);
         tools_loge_exit("short or failed read from file %s\n", path);
     }
-    fclose(fp);
+    if (fclose(fp) != 0) {
+        int saved_errno = errno ? errno : EIO;
+        free(buf);
+        errno = saved_errno;
+        tools_log_errno_exit("close file %s after reading\n", path);
+    }
 
     memset(buf + len, 0, (size_t)aligned_len - (size_t)len);
     *con = buf;
