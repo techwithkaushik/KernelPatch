@@ -56,6 +56,10 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image, 0xfa00000au); /* BLX/unconditional extension, not A32 B. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image, 0xeb00000au); /* BL: link bit must be clear. */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image, 0x0a00000au); /* Conditional B depends on undefined flags. */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image, 0xea00000bu); /* Misaligned target. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image, 0xea00000au);
