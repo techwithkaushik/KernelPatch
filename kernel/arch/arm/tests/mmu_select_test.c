@@ -171,7 +171,7 @@ static void test_root_output_cleared_on_error(void)
     };
 
     state.format = ARM32_TRANSLATION_LPAE;
-    state.ttbcr = (1u << 31) | (1u << 16) | 1u;
+    state.ttbcr = (1u << 31) | (2u << 16) | 2u;
     /* T0SZ=1 and T1SZ=1 leave a gap between the two regions. */
     assert(arm32_select_mmu_root(&state, 0x70000000u, &root) == -2);
     assert(root.pa == 0u && root.table_size == 0u &&
