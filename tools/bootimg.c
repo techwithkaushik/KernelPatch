@@ -1368,8 +1368,16 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (header_ver < 3) {
             int dtb_off = find_dtb_offset(old_k_full, hdr.kernel_size);
             if (dtb_off > 0) {
-                dtb_size = hdr.kernel_size - dtb_off;
+                dtb_size = hdr.kernel_size - (uint32_t)dtb_off;
                 extracted_dtb = malloc(dtb_size);
+                if (!extracted_dtb) {
+                    tools_loge("Failed to allocate %u bytes for the extracted DTB\n", dtb_size);
+                    free(old_k_full);
+                    fclose(f_orig);
+                    bootsign_free(sign_mat);
+                    avbsign_free_key(avb_key);
+                    return -3;
+                }
                 memcpy(extracted_dtb, old_k_full + dtb_off, dtb_size);
                 tools_logi("Detected DTB appended to kernel. Size: %u\n", dtb_size);
             }
@@ -1580,13 +1588,15 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             bootsign_free(sign_mat);
             return -3;
         }
-        fseek(f_orig, rest_data_offset, SEEK_SET);
-        if (fread(rest_buf_tmp, 1, tail_read_size, f_orig) != tail_read_size) {
+        if (fseek(f_orig, (long)rest_data_offset, SEEK_SET) != 0 ||
+            fread(rest_buf_tmp, 1, tail_read_size, f_orig) != tail_read_size) {
+            tools_loge("Failed to seek to or read the remaining boot image payload\n");
             free(rest_buf_tmp);
             if (compressed_buf) free(compressed_buf);
             if (extracted_dtb) free(extracted_dtb);
             fclose(f_orig);
             bootsign_free(sign_mat);
+            avbsign_free_key(avb_key);
             return -3;
         }
 
