@@ -34,7 +34,14 @@ static uint32_t read_le32_unaligned(const char *p)
 int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen)
 {
     const int32_t header_end = 0x30;
-    if (!info || !is_arm32_zimage(img, imglen) || imglen < header_end) return -1;
+
+    /*
+     * The parser is also used by offline inspection tools. Never leave stale
+     * metadata in the caller's structure when validation fails.
+     */
+    if (!info) return -1;
+    memset(info, 0, sizeof(*info));
+    if (!img || !is_arm32_zimage(img, imglen) || imglen < header_end) return -1;
 
     /* The ARM zImage header stores linker symbols at 0x28 and 0x2c. */
     /*
