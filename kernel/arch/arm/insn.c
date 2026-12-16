@@ -4,7 +4,9 @@
 static int32_t sign_extend(uint32_t value, unsigned int bits)
 {
     uint32_t sign = 1u << (bits - 1u);
-    return (int32_t)((value ^ sign) - sign);
+    if (value & sign)
+        return -(int32_t)((1u << bits) - value);
+    return (int32_t)value;
 }
 
 static uint16_t read_le16(const uint8_t *p)
