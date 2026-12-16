@@ -185,27 +185,40 @@ int compress_raw_deflate(const uint8_t *in_data, int in_len, uint8_t **out_data,
 }
 
 int compress_gzip(const uint8_t *in_data, size_t in_size, uint8_t **out_data, uint32_t *out_size) {
+    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > UINT_MAX)
+        return -1;
+    *out_data = NULL;
+    *out_size = 0;
+
     z_stream strm = {0};
-    if (deflateInit2(&strm, 9, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) 
+    if (deflateInit2(&strm, 9, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
         return -1;
 
-    uint32_t max_out_size = deflateBound(&strm, in_size);
-    *out_data = malloc(max_out_size);
-    if (!*out_data) { deflateEnd(&strm); return -1; }
+    uLong bound = deflateBound(&strm, (uLong)in_size);
+    if (bound == 0 || bound > (uLong)INT32_MAX) {
+        deflateEnd(&strm);
+        return -1;
+    }
+    uint8_t *out = malloc((size_t)bound);
+    if (!out) {
+        deflateEnd(&strm);
+        return -1;
+    }
 
     strm.next_in = (Bytef *)in_data;
-    strm.avail_in = in_size;
-    strm.next_out = *out_data;
-    strm.avail_out = max_out_size;
+    strm.avail_in = (uInt)in_size;
+    strm.next_out = out;
+    strm.avail_out = (uInt)bound;
 
     int ret = deflate(&strm, Z_FINISH);
-    if (ret != Z_STREAM_END) {
-        free(*out_data);
+    if (ret != Z_STREAM_END || strm.total_out > (uLong)UINT32_MAX) {
+        free(out);
         deflateEnd(&strm);
         return -2;
     }
 
-    *out_size = strm.total_out;
+    *out_data = out;
+    *out_size = (uint32_t)strm.total_out;
     deflateEnd(&strm);
     return 0;
 }
@@ -350,10 +363,14 @@ static int parse_lz4_header(const compress_head *head, LZ4F_preferences_t *prefs
     return 0;
 }
 
-int compress_lz4(const uint8_t *in_data, size_t in_size, 
-                 uint8_t **out_data, uint32_t *out_size, 
+int compress_lz4(const uint8_t *in_data, size_t in_size,
+                 uint8_t **out_data, uint32_t *out_size,
                  compress_head k_head) {
-    
+    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > (size_t)INT32_MAX)
+        return -1;
+    *out_data = NULL;
+    *out_size = 0;
+
     LZ4F_preferences_t prefs;
     int ret = parse_lz4_header(&k_head, &prefs);
     if (ret < 0) {
@@ -362,20 +379,20 @@ int compress_lz4(const uint8_t *in_data, size_t in_size,
     
 
     size_t max_out_size = LZ4F_compressFrameBound(in_size, &prefs);
-    
-    *out_data = (uint8_t *)malloc(max_out_size);
-    if (!*out_data) {
+    if (max_out_size == 0 || max_out_size > (size_t)INT32_MAX)
         return -1;
-    }
 
-    size_t compressed_size = LZ4F_compressFrame(*out_data, max_out_size, 
-                                                in_data, in_size, &prefs);
-    
-    if (LZ4F_isError(compressed_size)) {
-        free(*out_data);
+    uint8_t *out = (uint8_t *)malloc(max_out_size);
+    if (!out) return -1;
+
+    size_t compressed_size = LZ4F_compressFrame(out, max_out_size, in_data, in_size, &prefs);
+    if (LZ4F_isError(compressed_size) || compressed_size == 0 ||
+        compressed_size > UINT32_MAX) {
+        free(out);
         return -2;
     }
-    
+
+    *out_data = out;
     *out_size = (uint32_t)compressed_size;
     return 0;
 }
