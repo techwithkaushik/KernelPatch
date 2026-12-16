@@ -38,7 +38,7 @@ static kernel_arch_t detect_kernel_arch_header(const unsigned char *img, size_t 
     static const unsigned char arm64_magic[4] = { 0x41, 0x52, 0x4d, 0x64 };
     if (!img) return KERNEL_ARCH_UNKNOWN;
     if (len >= ARM32_ZIMAGE_MAGIC_OFFSET + 4 &&
-        memcmp(img + ARM32_ZIMAGE_MAGIC_OFFSET, "\\x18\\x28\\x6f\\x01", 4) == 0)
+        memcmp(img + ARM32_ZIMAGE_MAGIC_OFFSET, (const unsigned char[]){0x18, 0x28, 0x6f, 0x01}, 4) == 0)
         return KERNEL_ARCH_ARM32;
     if (len >= 0x3c && memcmp(img + 0x38, arm64_magic, sizeof(arm64_magic)) == 0)
         return KERNEL_ARCH_ARM64;
@@ -93,6 +93,23 @@ kernel_arch_t detect_kernel_arch(const char *img, int32_t imglen)
     if (imglen >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
         return detect_gzip_kernel_arch(bytes, (size_t)imglen);
     return KERNEL_ARCH_UNKNOWN;
+}
+
+
+/* Read the 64-byte KernelPatch setup header; flags are little-endian u64 at 0x10. */
+kernel_arch_t detect_kpimg_arch(const char *img, int32_t imglen)
+{
+    const unsigned char *b = (const unsigned char *)img;
+    uint64_t flags = 0;
+    if (!img || imglen < 0x40 || memcmp(b, "KP1158", 6) != 0)
+        return KERNEL_ARCH_UNKNOWN;
+    for (unsigned int i = 0; i < 8; ++i)
+        flags |= (uint64_t)b[0x10 + i] << (i * 8);
+    if ((flags & (1ULL << 2)) && (flags & (1ULL << 3)))
+        return KERNEL_ARCH_UNKNOWN;
+    if (flags & (1ULL << 2)) return KERNEL_ARCH_UNKNOWN; /* x86_64 */
+    if (flags & (1ULL << 3)) return KERNEL_ARCH_ARM32;
+    return KERNEL_ARCH_ARM64;
 }
 
 int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen)
