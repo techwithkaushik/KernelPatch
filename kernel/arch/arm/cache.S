@@ -35,6 +35,22 @@ __arm32_flush_tlb_all:
     bx      lr
 .size __arm32_flush_tlb_all, .-__arm32_flush_tlb_all
 
+/*
+ * Invalidate only the executing PE's unified TLB. Kept distinct from the
+ * inner-shareable broadcast helper above for callers that explicitly request
+ * local maintenance.
+ */
+.global __arm32_flush_tlb_local
+.type __arm32_flush_tlb_local, %function
+__arm32_flush_tlb_local:
+    mov     r0, #0
+    dsb     ishst
+    mcr     p15, 0, r0, c8, c7, 0      /* TLBIALL */
+    dsb     ish
+    isb
+    bx      lr
+.size __arm32_flush_tlb_local, .-__arm32_flush_tlb_local
+
 .global __kp_arm32_clean_dcache_area
 .type __kp_arm32_clean_dcache_area, %function
 __kp_arm32_clean_dcache_area:
