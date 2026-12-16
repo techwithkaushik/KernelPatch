@@ -4,6 +4,26 @@
 #include <stdint.h>
 #include "mmu.h"
 
+static void test_register_read_failure_clears_state(void)
+{
+#if !defined(__arm__)
+    struct arm32_mmu_state state = {
+        .ttbr0 = 0x12345678ull,
+        .ttbr1 = 0xabcdef00ull,
+        .ttbcr = 0x80000007u,
+        .sctlr = 1u,
+        .dacr = 0xffffffffu,
+        .n = 7u,
+        .format = ARM32_TRANSLATION_LPAE,
+    };
+    assert(arm32_read_mmu_state(&state) == -1);
+    assert(state.ttbr0 == 0u && state.ttbr1 == 0u &&
+           state.ttbcr == 0u && state.sctlr == 0u &&
+           state.dacr == 0u && state.n == 0u &&
+           state.format == 0u);
+#endif
+}
+
 static void test_mmu_enable_state(void)
 {
     struct arm32_mmu_state s = { .sctlr = 0 };
@@ -188,6 +208,7 @@ static void test_root_output_cleared_on_error(void)
 int main(void)
 {
     test_root_output_cleared_on_error();
+    test_register_read_failure_clears_state();
     test_mmu_enable_state();
     test_short_descriptor_boundaries();
     test_zero_physical_root_is_valid();
