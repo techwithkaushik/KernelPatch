@@ -59,6 +59,7 @@ gate, not a replacement for emulation and device validation.
 Install the matching tools, then rerun the same script:
 
 - `arm-none-eabi-gcc` and binutils: compile the isolated ARM32 backend objects.
+- `arm-linux-gnueabihf-gcc`: compile the AAPCS32 structure-layout assertions against a real 32-bit ABI.
 - `arm-linux-gnueabihf-gcc` plus `qemu-user`: execute the AArch32 setup-copy test under QEMU.
 - `file`, `readelf`, `objdump`, `nm`: inspect ELF class, machine, symbols, and disassembly manually.
 
