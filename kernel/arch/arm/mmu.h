@@ -21,19 +21,23 @@ struct arm32_mmu_state {
 
 struct arm32_mmu_root {
     uint64_t pa;
+    uint32_t table_size;
+    uint32_t alignment;
+    uint32_t va_base;
     uint8_t format;
     uint8_t from_ttbr1;
+    uint8_t start_level;
+    uint8_t txsz;
 };
 
-/* Privileged ARMv7-A register snapshot. Must run in the kernel's current
- * translation regime; it does not change TTBCR, TTBRs, DACR or SCTLR. */
 int arm32_read_mmu_state(struct arm32_mmu_state *state);
-
-/* Returns nonzero only when SCTLR.M says stage-1 translation is enabled. */
 int arm32_mmu_is_enabled(const struct arm32_mmu_state *state);
 
-/* Select the active root for a 32-bit VA and return its physical base.
- * The caller must map this PA before passing its VA to pgtable_walk.c. */
+/*
+ * Select the active root for a 32-bit VA. LPAE root metadata includes the
+ * architecture-defined table size/alignment and the relative VA base needed
+ * for truncated TTBR1 tables. Return -2 for an address in an uncovered gap.
+ */
 int arm32_select_mmu_root(const struct arm32_mmu_state *state,
                           uint32_t va, struct arm32_mmu_root *root);
 
