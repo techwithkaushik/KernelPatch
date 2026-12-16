@@ -403,19 +403,26 @@ int compress_lz4_le(
     uint32_t *out_size,
     compress_head k_head
 ) {
+    (void)k_head;
+    if (!in_data || !out_data || !out_size || in_size == 0 ||
+        in_size > (size_t)INT32_MAX)
+        return -1;
+    *out_data = NULL;
+    *out_size = 0;
 
-    size_t max_blocks =
-        (in_size + LZ4_BLOCK_SIZE - 1) / LZ4_BLOCK_SIZE;
+    size_t max_blocks = (in_size - 1) / LZ4_BLOCK_SIZE + 1;
     // uint32_t max_blocks_1 =
     //   ((uint32_t)k_head.magic[4])
     // | ((uint32_t)k_head.magic[5] << 8)
     // | ((uint32_t)k_head.magic[6] << 16)
     // | ((uint32_t)k_head.magic[7] << 24);
     tools_logi("Calculated max blocks: %zu\n", max_blocks);
-    size_t max_out =
-        sizeof(uint32_t) +                         // MAGIC
-        max_blocks * (sizeof(uint32_t) +           // block header
-        LZ4_compressBound(LZ4_BLOCK_SIZE));
+    size_t per_block = sizeof(uint32_t) + (size_t)LZ4_compressBound(LZ4_BLOCK_SIZE);
+    if (per_block == 0 || max_blocks > (SIZE_MAX - sizeof(uint32_t)) / per_block)
+        return -1;
+    size_t max_out = sizeof(uint32_t) + max_blocks * per_block;
+    if (max_out > (size_t)INT32_MAX)
+        return -1;
 
     uint8_t *out = malloc(max_out);
     if (!out) {
@@ -463,6 +470,10 @@ int compress_lz4_le(
         in_off += chunk_size;
     }
 
+    if (out_off == 0 || out_off > max_out || out_off > UINT32_MAX) {
+        free(out);
+        return -3;
+    }
     *out_data = out;
     *out_size = (uint32_t)out_off;
     return 0;
