@@ -65,6 +65,53 @@ static void test_zero_physical_root_is_valid(void)
     assert(r.from_ttbr1 == 0);
 }
 
+static void test_lpae_root_selection(void)
+{
+    struct arm32_mmu_state s = {
+        .ttbr0 = 0x000000123450001full,
+        .ttbr1 = 0x000000234560001full,
+        .ttbcr = (1u << 31),
+        .format = ARM32_TRANSLATION_LPAE,
+    };
+    struct arm32_mmu_root r = {0};
+
+    /* No split: TTBR0 covers the complete 32-bit VA space. */
+    assert(arm32_select_mmu_root(&s, 0xffffffffu, &r) == 0);
+    assert(r.pa == 0x123450000ull && r.table_size == 32u);
+    assert(r.alignment == 32u && r.start_level == 1u && !r.from_ttbr1);
+
+    /* T0SZ=1 splits at 0x80000000; TTBR1 retains its full 4-entry root. */
+    s.ttbcr = (1u << 31) | 1u;
+    assert(arm32_select_mmu_root(&s, 0x7fffffffu, &r) == 0);
+    assert(r.from_ttbr1 == 0 && r.table_size == 16u && r.start_level == 1u);
+    assert(arm32_select_mmu_root(&s, 0x80000000u, &r) == 0);
+    assert(r.from_ttbr1 == 1 && r.table_size == 32u && r.va_base == 0u);
+
+    /* T1SZ=2 selects a 1 GiB TTBR1 region and a 4 KiB L2 root. */
+    s.ttbcr = (1u << 31) | (2u << 16);
+    assert(arm32_select_mmu_root(&s, 0xbfffffffu, &r) == 0);
+    assert(r.from_ttbr1 == 0 && r.table_size == 32u);
+    assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == 0);
+    assert(r.from_ttbr1 == 1 && r.va_base == 0xc0000000u);
+    assert(r.table_size == 4096u && r.alignment == 4096u);
+    assert(r.start_level == 2u && r.txsz == 2u);
+
+    /* Two nonzero sizes leave a gap which must not be mapped by either root. */
+    s.ttbcr = (1u << 31) | 2u | (2u << 16);
+    assert(arm32_select_mmu_root(&s, 0x3fffffffu, &r) == 0);
+    assert(r.from_ttbr1 == 0 && r.start_level == 2u);
+    assert(arm32_select_mmu_root(&s, 0x40000000u, &r) == -2);
+    assert(arm32_select_mmu_root(&s, 0xbfffffffu, &r) == -2);
+    assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == 0);
+    assert(r.from_ttbr1 == 1 && r.start_level == 2u);
+
+    /* TxSZ=7 uses a 128-byte truncated L2 root. */
+    s.ttbcr = (1u << 31) | 7u;
+    assert(arm32_select_mmu_root(&s, 0x01ffffffu, &r) == 0);
+    assert(r.table_size == 128u && r.alignment == 128u);
+    assert(r.start_level == 2u);
+}
+
 static void test_reject_unsupported_or_invalid_state(void)
 {
     struct arm32_mmu_state s = {
@@ -75,8 +122,8 @@ static void test_reject_unsupported_or_invalid_state(void)
     };
     struct arm32_mmu_root r = {0};
 
-    /* LPAE is deliberately refused until reduced L1 roots are represented. */
-    assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == -2);
+    s.ttbcr = (1u << 31) | 8u;
+    assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == -1);
 
     s.format = ARM32_TRANSLATION_SHORT_DESC;
     s.n = 8;
