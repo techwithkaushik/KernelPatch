@@ -181,8 +181,10 @@ static void test_lpae_selected_truncated_root(void)
         assert(pa == 0x62001234ull);
         assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
                0xfdffffffu, map_pa, 0, &pa, 0) == -1);
+        /* This VA is inside the selected 32 MiB root; entry 1 is empty,
+         * so the correct result is UNMAPPED (-2), not INVALID (-1). */
         assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
-               0xfe200000u, map_pa, 0, &pa, 0) == -1);
+               0xfe200000u, map_pa, 0, &pa, 0) == -2);
     }
 }
 
