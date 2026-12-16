@@ -43,6 +43,9 @@ def main() -> int:
         makefile = read(root, "kernel/Makefile")
         patch_c = read(root, "tools/patch.c")
         hook_h = read(root, "kernel/include/hook.h")
+        io_h = read(root, "kernel/include/io.h")
+        pgtable_h = read(root, "kernel/include/pgtable.h")
+        cache_s = read(root, "kernel/arch/arm/cache.S")
         image_c = read(root, "tools/image.c")
     except RuntimeError as exc:
         print(f"AUDIT ERROR: {exc}", file=sys.stderr)
@@ -88,6 +91,29 @@ def main() -> int:
         blockers.append("shared hook-chain ABI and transit engine are not ported to AAPCS32")
     else:
         print("PASS: shared hook header has no ARM32 fail-closed guard; review its ABI before use")
+
+    arm32_io = io_h.split("#elif defined(CONFIG_ARM32)", 1)
+    if len(arm32_io) != 2 or "ldarb" in arm32_io[1].split("#else /* ARM64 */", 1)[0]:
+        blockers.append("ARM32 MMIO path is missing or uses AArch64-only acquire-load instructions")
+    else:
+        print("PASS: ARM32 MMIO uses ordinary ARMv7 accesses")
+
+    arm32_pg = pgtable_h.split("#elif defined(CONFIG_ARM32)", 1)
+    if len(arm32_pg) != 2:
+        blockers.append("ARM32 page-table/TLB maintenance branch is missing")
+    else:
+        arm32_pg_body = arm32_pg[1].split("#else /* ARM64 */", 1)[0]
+        if "vaale1is" in arm32_pg_body or "vmalle1is" in arm32_pg_body:
+            blockers.append("ARM32 page-table branch contains AArch64 TLBI mnemonics")
+        elif "__arm32_flush_tlb_all" not in arm32_pg_body or "c8, c3, 1" not in arm32_pg_body:
+            blockers.append("ARM32 TLB maintenance path is incomplete")
+        else:
+            print("PASS: ARM32 page-table branch uses ARMv7 TLBI operations")
+
+    if "__arm32_flush_tlb_local" not in cache_s or "__arm32_flush_tlb_all" not in cache_s:
+        blockers.append("ARM32 local/broadcast TLB assembly helpers are missing")
+    else:
+        print("PASS: ARM32 local and inner-shareable TLB helpers are present")
 
     if "ARM32 patching is not integrated yet" in patch_c:
         blockers.append("host patcher intentionally rejects ARM32 zImage payloads")
