@@ -2257,6 +2257,12 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (src != 0) {
             return -7;
         }
+        if (signed_payload_end > (uint64_t)LONG_MAX ||
+            sig_der_len > (size_t)((uint64_t)INT32_MAX - signed_payload_end)) {
+            free(sig_der);
+            tools_loge("BootSignature exceeds the supported 32-bit output file range\n");
+            return -7;
+        }
         FILE *f_sig = fopen(out_boot_path, "r+b");
         if (!f_sig || fseek(f_sig, (long)signed_payload_end, SEEK_SET) != 0 ||
             fwrite(sig_der, 1, sig_der_len, f_sig) != sig_der_len) {
