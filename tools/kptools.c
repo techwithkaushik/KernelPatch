@@ -51,6 +51,8 @@ void print_usage(char **argv)
         "  -l, --list                       Print all patch informations of kernel image if (-i) specified.\n"
         "                                   Print extra item informations if (-M) specified.\n"
         "                                   Print KernelPatch image informations if (-k) specified.\n"
+        "Detect kernel ABI: detect-arch <kernel> (supports gzip)\n"
+        "Detect kpimg ABI: detect-kpimg-arch <kpimg>\n"
         "Unpack kernel: unpack <boot.img>\n"
         "  Repack Kernel: repack <boot.img> [-i kernel] [-o new-boot.img] [-c cert] [-k key] [--avb-key key] [--avb-algo algo]\n"
         "  Verify AVB 2.0: avb-verify <boot.img>\n"
