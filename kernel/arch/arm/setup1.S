@@ -3,9 +3,9 @@
  * ARMv7/AAPCS32 setup-stage primitives.
  *
  * These are the first routines from base/setup1.S expressed for AArch32.
- * Keep the copy semantics identical: memcpy8 copies bytes forward, while
- * rmemcpy32 copies complete words backward (including the original handling
- * of lengths smaller than one word). Higher-level setup/start relocation is
+ * memcpy8 copies bytes forward. rmemcpy32 copies bytes backward and preserves
+ * every byte for arbitrary lengths, including non-word-aligned tails.
+ * Higher-level setup/start relocation is
  * deliberately not exported until its 64-bit physical-address handling and
  * entry-state contract have been ported and tested.
  */
