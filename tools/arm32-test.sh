@@ -93,11 +93,16 @@ else
     cat "$TMP/image_format.build.log"
 fi
 
-if "$PYTHON" -c 'import pathlib; p=pathlib.Path(__import__("sys").argv[1]); compile(p.read_text(), str(p), "exec")' "$ROOT/tools/tests/inspect_android_bootimg.py"; then
-    pass bootimg_inspector_python_syntax
-else
-    fail bootimg_inspector_python_syntax
-fi
+for script in \
+    "$ROOT/tools/tests/inspect_android_bootimg.py" \
+    "$ROOT/tools/arm32-port-audit.py" \
+    "$ROOT/tools/arm32-elf-audit.py"; do
+    if "$PYTHON" -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); compile(p.read_text(), str(p), "exec")' "$script"; then
+        pass "$(basename "$script")_python_syntax"
+    else
+        fail "$(basename "$script")_python_syntax"
+    fi
+done
 
 BOOT_IMG="${1:-$ROOT/arm32/boot_cattail.img}"
 if [ -f "$BOOT_IMG" ]; then
