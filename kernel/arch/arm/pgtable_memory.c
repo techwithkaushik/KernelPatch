@@ -14,7 +14,7 @@ int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
         (table_pa & ((uint64_t)alignment - 1u)) != 0u)
         return -1;
 
-    if (table_pa > UINT64_MAX - (uint64_t)table_size)
+    if (table_pa > (~(uint64_t)0) - (uint64_t)table_size)
         return -1;
     end = table_pa + (uint64_t)table_size;
     if (end <= table_pa)
