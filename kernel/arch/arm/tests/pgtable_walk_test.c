@@ -186,6 +186,36 @@ static void test_lpae_selected_truncated_root(void)
     }
 }
 
+static void test_lpae_split_boundary_blocks(void)
+{
+    uint64_t pa = 0;
+    struct arm32_mmu_root low = {
+        .table_size = 32u, .alignment = 32u, .va_base = 0u,
+        .va_start = 0u, .va_end = 0xfe000000ull,
+        .format = ARM32_TRANSLATION_LPAE, .start_level = 1u, .txsz = 0u,
+    };
+    struct arm32_mmu_root high = {
+        .table_size = 32u, .alignment = 32u, .va_base = 0u,
+        .va_start = 0x02000000ull, .va_end = 1ull << 32,
+        .format = ARM32_TRANSLATION_LPAE, .from_ttbr1 = 1u,
+        .start_level = 1u, .txsz = 0u,
+    };
+
+    /* T1SZ=7 leaves a 32 MiB TTBR1 window. A 1 GiB L1 block
+     * selected through TTBR0 would overlap the TTBR1 region. */
+    memset(lpae_l1, 0, sizeof(lpae_l1));
+    lpae_l1[3] = 0xc0000000ull | ARM32_LPAE_DESC_BLOCK;
+    assert(arm32_lpae_translate_selected(&low, (uintptr_t)lpae_l1,
+           0xfd001234u, map_pa, 0, &pa, 0) == -1);
+
+    /* Conversely, T0SZ=7 makes TTBR1 the high complement. An L1
+     * block beginning below the split must not be accepted. */
+    memset(lpae_l1, 0, sizeof(lpae_l1));
+    lpae_l1[0] = 0x40000000ull | ARM32_LPAE_DESC_BLOCK;
+    assert(arm32_lpae_translate_selected(&high, (uintptr_t)lpae_l1,
+           0x02001234u, map_pa, 0, &pa, 0) == -1);
+}
+
 static void test_lpae_walk(void)
 {
     uint64_t pa = 0, leaf = 0;
@@ -231,5 +261,6 @@ int main(void)
     test_short_coarse_pages();
     test_lpae_walk();
     test_lpae_selected_truncated_root();
+    test_lpae_split_boundary_blocks();
     return 0;
 }
