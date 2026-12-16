@@ -1753,24 +1753,38 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         return -4;
     }
 
-    fwrite(&hdr, sizeof(hdr), 1, f_out);
-    fseek(f_out, page_size, SEEK_SET);
-
-    fwrite(final_k_buf, 1, final_k_size, f_out);
-    if (extracted_dtb) {
-        fwrite(extracted_dtb, 1, dtb_size, f_out);
+    int output_write_failed = 0;
+    if (fwrite(&hdr, 1, sizeof(hdr), f_out) != sizeof(hdr) ||
+        fseek(f_out, (long)page_size, SEEK_SET) != 0 ||
+        fwrite(final_k_buf, 1, final_k_size, f_out) != final_k_size ||
+        (extracted_dtb && fwrite(extracted_dtb, 1, dtb_size, f_out) != dtb_size)) {
+        output_write_failed = 1;
     }
-    tools_logi("dtb_size=%d\n",dtb_size);
+    tools_logi("dtb_size=%u\n", dtb_size);
 
     // A seek alone does not extend the file when nothing follows the kernel.
-    if (new_k_total_aligned > hdr.kernel_size) {
-        fseek(f_out, page_size + new_k_total_aligned - 1, SEEK_SET);
-        fputc(0, f_out);
+    if (!output_write_failed && new_k_total_aligned > hdr.kernel_size) {
+        if (fseek(f_out, (long)(page_size + new_k_total_aligned - 1), SEEK_SET) != 0 ||
+            fputc(0, f_out) == EOF) {
+            output_write_failed = 1;
+        }
     }
 
-    if (rest_buf) {
-        // write exactly the rest data; any slack up to total_size is zero-padded below
-        fwrite(rest_buf, 1, rest_data_size, f_out);
+    if (!output_write_failed && rest_buf &&
+        fwrite(rest_buf, 1, rest_data_size, f_out) != rest_data_size) {
+        output_write_failed = 1;
+    }
+    if (output_write_failed || fflush(f_out) != 0) {
+        tools_loge("Failed writing repacked boot image payload to %s\n", out_boot_path);
+        fclose(f_out);
+        if (compressed_buf) free(compressed_buf);
+        if (extracted_dtb) free(extracted_dtb);
+        if (rest_buf) free(rest_buf);
+        if (tail_buf) free(tail_buf);
+        free(orig_vbmeta);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -4;
     }
 
     int footer_written = 0;
