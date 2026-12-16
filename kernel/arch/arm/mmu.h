@@ -32,6 +32,8 @@ struct arm32_mmu_root {
     uint32_t table_size;
     uint32_t alignment;
     uint32_t va_base;
+    uint64_t va_start;
+    uint64_t va_end; /* exclusive; 2^32 represents the end of the AArch32 VA space */
     uint8_t format;
     uint8_t from_ttbr1;
     uint8_t start_level;
