@@ -13,6 +13,8 @@ int main(void)
     const uint8_t t16_b[] = {0x01,0xe0};
     const uint8_t t16_beq[] = {0x01,0xd0};
     const uint8_t t16_ldr[] = {0x00,0x48};
+    const uint8_t t16_cbz[] = {0x00,0xb1}; /* cbz r0, target */
+    const uint8_t t16_add_pc[] = {0x78,0x44}; /* add r0, pc */
     const uint8_t tbw[] = {0x00,0xf0,0x00,0xb8}; /* b.w +0 */
     const uint8_t tbeqw[] = {0x00,0xf0,0x00,0x80}; /* beq.w +0 */
     const uint8_t tbl[] = {0x00,0xf0,0x00,0xf8}; /* bl, deliberately unsupported */
@@ -39,6 +41,10 @@ int main(void)
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_beq, &d) == ARM32_INSN_OK);
     assert(d.kind == ARM32_BRANCH_CONDITIONAL && d.condition == 0 && d.target == 0x2007);
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_ldr, &d) ==
+           ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
+    assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_cbz, &d) ==
+           ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
+    assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_add_pc, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
 
     assert(arm32_decode_branch(0x4000, ARM32_INSN_THUMB, tbw, &d) == ARM32_INSN_OK);
