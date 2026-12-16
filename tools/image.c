@@ -34,7 +34,7 @@ static uint32_t read_le32_unaligned(const char *p)
 
 int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen)
 {
-    const int32_t header_end = 0x30;
+    const int32_t header_end = 0x3c;
 
     /*
      * The parser is also used by offline inspection tools. Never leave stale
