@@ -183,6 +183,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
 {
     uint64_t backup_size, start_image_size, start_copy_size, runtime_size;
     uint64_t kp_end_image_offset, map_backup_end, paging_init_end;
+    uint64_t kernel_pa_end, start_copy_end;
 
     /*
      * Treat start/map as output structures. Clear whichever outputs are
@@ -218,6 +219,8 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
      * map_offset follows the shared MAP_ALIGN contract.
      */
     if (setup->kernel_size == 0 ||
+        kp_arm32_u64_add(kernel_pa, (uint64_t)setup->kernel_size,
+                         &kernel_pa_end) ||
         ((uint64_t)setup->map_offset & (MAP_ALIGN - 1u)) != 0u ||
         ((uint64_t)setup->paging_init_offset & 3u) != 0u ||
         kp_arm32_map_backup_size(0, map_size,
@@ -245,8 +248,13 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         kp_arm32_start_copy_size(start_image_size,
                                  (uint64_t)setup->extra_size,
                                  &start_copy_size) ||
-        start_copy_size > ((uint64_t)~(uint64_t)0 >> 1))
+        start_copy_size > ((uint64_t)~(uint64_t)0 >> 1) ||
+        kp_arm32_u64_add((uint64_t)setup->start_offset, start_copy_size,
+                         &start_copy_end) ||
+        start_copy_end > (uint64_t)setup->kernel_size)
         return -1;
+
+    (void)kernel_pa_end; /* Validate the complete physical kernel image range. */
 
     kp_arm32_copy_bytes(&start->header, header, KP_HEADER_SIZE);
     start->kernel_version = setup->kernel_version;
