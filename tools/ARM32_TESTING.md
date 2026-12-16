@@ -29,6 +29,7 @@ The inspector reads the Android boot header and kernel segment. It does not patc
 - read-only short-descriptor/LPAE translation walkers
 - A32/Thumb branch relocation and trampoline encoding
 - ARM32 zImage header/entry-branch parser
+- fail-closed zImage parser output reset on invalid headers/branches
 - read-only Android boot-image structure inspection
 - Python syntax checks for the source-readiness and ELF audit utilities
 
