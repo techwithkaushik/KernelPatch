@@ -69,7 +69,8 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
         tools_loge_exit("aligned file %s exceeds the supported buffer size\n", path);
     }
 
-    char *buf = (char *)malloc((size_t)aligned_len);
+    size_t alloc_len = aligned_len ? (size_t)aligned_len : 1;
+    char *buf = (char *)malloc(alloc_len);
     if (!buf) {
         fclose(fp);
         tools_log_errno_exit("allocate buffer for %s\n", path);
