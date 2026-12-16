@@ -320,9 +320,12 @@ int main(void)
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        start.kernel_pa = 0x1234;
+        map.kernel_pa = 0x5678;
         CHECK(kp_arm32_prepare_start_metadata(
                   0, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
     }
 
     puts("ARM32 setup preparation helpers: PASS");
