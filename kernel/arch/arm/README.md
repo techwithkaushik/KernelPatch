@@ -153,3 +153,22 @@ isolated backend compile target. This is compile coverage only; it is not a
 runtime validation of cache coherency, SMP shootdown behaviour, or device
 register semantics. A real kernel integration must verify that patched
 mappings are global or otherwise use the correct ASID for per-MVA invalidation.
+
+## Executable start-image relocation helper
+
+`setup_prepare.c` now contains `kp_arm32_execute_start_copy()`, the execution
+half of the previously plan-only relocation helper. It accepts the validated
+64-bit plan plus explicit caller-provided source and destination mappings.
+Before the first write it checks the source interval against the image length,
+the destination against its mapped capacity, and both host pointer intervals
+for address wrap. It performs a freestanding volatile-byte move with
+`memmove` overlap semantics, so the operation does not rely on libc or an
+implicit 32-bit cast of the physical destination address.
+
+This routine does not create either mapping and does not discover the
+bootloader's physical entry state. Its caller must prove that the source image
+mapping covers the complete source interval and that the destination mapping
+really refers to `plan.destination_pa`. The host tests exercise disjoint,
+forward-overlap, backward-overlap, and pre-write rejection cases. They have
+been added to `tools/arm32-test.sh`; they have not been executed in this work
+session.
