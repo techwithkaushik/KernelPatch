@@ -50,6 +50,16 @@ typedef struct {
     uint64_t copy_size;
 } kp_arm32_start_copy_plan_t;
 
+/*
+ * Execute a previously validated relocation plan against caller-provided
+ * mappings. image_base covers image_size bytes; destination is a writable
+ * mapping of the planned destination PA. The routine validates every range
+ * before writing and has memmove semantics for overlapping mappings.
+ */
+int kp_arm32_execute_start_copy(const kp_arm32_start_copy_plan_t *plan,
+                                const void *image_base, uint64_t image_size,
+                                void *destination, uint64_t destination_size);
+
 int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
                                    uint64_t kernel_pa,
                                    uint64_t kpimg_size,
