@@ -18,9 +18,16 @@ static void put_le32(char *p, uint32_t value)
 int main(void)
 {
     char image[64] = { 0 };
+    char arm64_image[64] = { 0 };
     arm32_zimage_info_t info = { 0 };
     static const unsigned char zimage_magic[4] = { 0x18, 0x28, 0x6f, 0x01 };
 
+    assert(detect_kernel_arch(NULL, sizeof(image)) == KERNEL_ARCH_UNKNOWN);
+    assert(detect_kernel_arch(image, sizeof(image)) == KERNEL_ARCH_UNKNOWN);
+    arm64_image[0x38] = 0x41; arm64_image[0x39] = 0x52;
+    arm64_image[0x3a] = 0x4d; arm64_image[0x3b] = 0x64;
+    assert(detect_kernel_arch(arm64_image, sizeof(arm64_image)) == KERNEL_ARCH_ARM64);
+    assert(detect_kernel_arch(arm64_image, 0x3b) == KERNEL_ARCH_UNKNOWN);
     assert(!is_arm32_zimage(NULL, sizeof(image)));
     assert(!is_arm32_zimage(image, 0x27));
     assert(!is_arm32_zimage(image, sizeof(image)));
@@ -33,6 +40,7 @@ int main(void)
     put_le32(image + 0x20, 0xea000005u);
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
     assert(is_arm32_zimage(image, sizeof(image)));
+    assert(detect_kernel_arch(image, sizeof(image)) == KERNEL_ARCH_ARM32);
     assert(is_arm32_zimage(image, 0x28));
     assert(get_arm32_zimage_info(&info, image, 0x2f) == -1);
 
