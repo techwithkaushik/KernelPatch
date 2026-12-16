@@ -236,6 +236,7 @@ int main(void)
         setup_preset_t setup = {0};
         start_preset_t start = {0};
         map_data_t map = {0};
+        uint32_t paging_init_instruction = 0xe1a00000u;
         uint8_t backup[64];
         for (unsigned int i = 0; i < sizeof(backup); ++i)
             backup[i] = (uint8_t)(i ^ 0x5a);
@@ -261,7 +262,7 @@ int main(void)
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0x00000012F0000000ULL,
                   0x900000ULL, 0x810000ULL, 0x830000ULL, 0x800000ULL,
-                  backup, 32, sizeof(backup)) == 0);
+                  &paging_init_instruction, backup, 32, sizeof(backup)) == 0);
         CHECK(start.header.magic[0] == 'K');
         CHECK(start.kernel_version.major == 6);
         CHECK(start.kernel_pa == 0x00000012F0000000ULL);
@@ -287,13 +288,14 @@ int main(void)
         CHECK(map.alloc_size == (HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
                                  MEMORY_RW_SIZE));
         CHECK(map.paging_init_relo == 0xabc);
+        CHECK(map.paging_init_backup == paging_init_instruction);
         CHECK(map.page_shift == 12);
         CHECK(map.map_symbol.memblock_reserve_relo == 0x12340000ULL);
 
         /* A rejected second staging attempt must not expose stale outputs. */
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x1100001, 0x800000, backup, 32,
+                  0x810000, 0x1100001, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && start.kernel_size == 0 &&
               start.map_backup_len == 0);
@@ -303,60 +305,60 @@ int main(void)
         setup.kallsyms_lookup_name_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
         setup.kallsyms_lookup_name_offset = 0x12345678;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, 32) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, 32) == -1);
         setup.map_max_size = MAP_MAX_SIZE + 1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.map_max_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.map_max_size = 48;
         setup.page_shift = 14;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.page_shift = 12;
         setup.start_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.start_offset = 0x4000;
         setup.map_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.map_offset = 0x8000;
         setup.paging_init_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.paging_init_offset = 0xabc;
 
         /* Reject a map backup range that crosses the kernel image boundary. */
         setup.map_offset = setup.kernel_size - 16;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
 
         /* An exactly-ending backup range is valid; no off-by-one rejection. */
         setup.map_offset = setup.kernel_size - 48;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == 0);
         setup.map_offset = 0x8001;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         setup.map_offset = 0x8000;
 
@@ -364,59 +366,59 @@ int main(void)
         setup.paging_init_offset = setup.kernel_size - 2;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         setup.paging_init_offset = 0xabd;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         setup.paging_init_offset = 0xabc;
 
         setup.kernel_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.kernel_size = 0x22000000;
         setup.sprintf_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.sprintf_offset = 0x1122;
         setup.symbol_lookup_anchor_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.symbol_lookup_anchor_offset = 0x3344;
         setup.kconfig_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.kconfig_offset = 0x5566;
         setup.kconfig_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.kconfig_size = 0x7788;
         setup.btf_offset = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.btf_offset = 0x99aa;
         setup.btf_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         setup.btf_size = 0xbbcc;
         setup.extra_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         start.kernel_pa = 0x1234;
         map.kernel_pa = 0x5678;
         CHECK(kp_arm32_prepare_start_metadata(
                   0, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
 
         /* Reject wrong magic and wrong-architecture payloads before staging. */
@@ -425,14 +427,14 @@ int main(void)
         map.kernel_pa = 0x5678;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
         hdr.magic[0] = 'K';
         hdr.config_flags = CONFIG_FLAG_X86_64;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x830000, 0x800000, backup, 32,
+                  0x810000, 0x830000, 0x800000, &paging_init_instruction, backup, 32,
                   sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
         hdr.config_flags = CONFIG_FLAG_ARM32;
