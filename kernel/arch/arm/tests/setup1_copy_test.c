@@ -33,7 +33,7 @@ static int test_rmemcpy32(void)
         memset(dst, 0xA5, sizeof(dst));
         rmemcpy32(dst, src, len);
         for (int i = 0; i < 32; ++i) {
-            int copied = i >= 0 && i < len;
+            int copied = i < len;
             if (dst[i] != (copied ? src[i] : 0xA5)) return 10 + (int)n;
         }
     }
