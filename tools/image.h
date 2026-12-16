@@ -35,6 +35,7 @@ typedef struct
 
 typedef enum { KERNEL_ARCH_UNKNOWN = 0, KERNEL_ARCH_ARM32 = 1, KERNEL_ARCH_ARM64 = 2 } kernel_arch_t;
 kernel_arch_t detect_kernel_arch(const char *img, int32_t imglen);
+kernel_arch_t detect_kpimg_arch(const char *img, int32_t imglen);
 int is_arm32_zimage(const char *img, int32_t imglen);
 int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen);
 
