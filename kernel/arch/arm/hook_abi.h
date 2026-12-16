@@ -66,6 +66,35 @@ typedef struct kp_arm32_hook_fargs8 {
     uint64_t args[8];
 } kp_arm32_hook_fargs8_t;
 
+#define KP_ARM32_HOOK_CHAIN_SLOTS 16u
+#define KP_ARM32_FP_HOOK_CHAIN_SLOTS 32u
+#define KP_ARM32_CHAIN_EMPTY 0u
+#define KP_ARM32_CHAIN_READY 1u
+#define KP_ARM32_CHAIN_BUSY 2u
+
+typedef struct kp_arm32_hook_chain {
+    uint32_t origin;
+    uint32_t replacement;
+    uint32_t relocated;
+    uint32_t transit;
+    uint32_t max_items;
+    volatile uint32_t states[KP_ARM32_HOOK_CHAIN_SLOTS];
+    uint32_t udata[KP_ARM32_HOOK_CHAIN_SLOTS];
+    uint32_t befores[KP_ARM32_HOOK_CHAIN_SLOTS];
+    uint32_t afters[KP_ARM32_HOOK_CHAIN_SLOTS];
+} kp_arm32_hook_chain_t;
+
+typedef struct kp_arm32_fp_hook_chain {
+    uint32_t slot_address;
+    uint32_t replacement;
+    uint32_t origin_value;
+    uint32_t max_items;
+    volatile uint32_t states[KP_ARM32_FP_HOOK_CHAIN_SLOTS];
+    uint32_t udata[KP_ARM32_FP_HOOK_CHAIN_SLOTS];
+    uint32_t befores[KP_ARM32_FP_HOOK_CHAIN_SLOTS];
+    uint32_t afters[KP_ARM32_FP_HOOK_CHAIN_SLOTS];
+} kp_arm32_fp_hook_chain_t;
+
 typedef struct kp_arm32_hook_fargs12 {
     uint32_t chain;
     int32_t skip_origin;
@@ -107,6 +136,15 @@ KP_ARM32_ABI_ASSERT(offsetof(kp_arm32_hook_fargs12_t, args) == 80,
                     "fargs12 arguments offset changed");
 KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_hook_fargs12_t) == 176,
                     "fargs12 size changed");
+
+KP_ARM32_ABI_ASSERT(offsetof(kp_arm32_hook_chain_t, states) == 20,
+                    "inline chain state offset changed");
+KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_hook_chain_t) == 276,
+                    "inline chain layout changed");
+KP_ARM32_ABI_ASSERT(offsetof(kp_arm32_fp_hook_chain_t, states) == 16,
+                    "function-pointer chain state offset changed");
+KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_fp_hook_chain_t) == 528,
+                    "function-pointer chain layout changed");
 
 #undef KP_ARM32_ABI_ASSERT
 #endif
