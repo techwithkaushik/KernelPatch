@@ -887,8 +887,8 @@ int patch_update_img_buf(const char *kimg, int kimg_len, const char *kpimg_path,
     setup->kallsyms_lookup_name_offset =
         get_usable_symbol_offset_try(&kallsym, kallsym_kimg, ori_kimg_len, "kallsyms_lookup_name");
     if (setup->symbol_lookup_anchor_offset && setup->sprintf_offset) {
-        tools_logi("prefer runtime forward scan anchor for kallsyms_lookup_name: %s, offset: 0x%08lx\n",
-                   symbol_lookup_anchor_name, (unsigned long)setup->symbol_lookup_anchor_offset);
+        tools_logi("prefer runtime forward scan anchor for kallsyms_lookup_name: %s, offset: 0x%08llx\n",
+                   symbol_lookup_anchor_name, (unsigned long long)setup->symbol_lookup_anchor_offset);
     } else if (setup->kallsyms_lookup_name_offset) {
         tools_logi("fallback to direct kallsyms_lookup_name symbol\n");
     } else {
