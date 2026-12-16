@@ -19,6 +19,8 @@ struct arm32_mmu_state {
     uint8_t format;
 };
 
+typedef uintptr_t (*arm32_phys_to_virt_fn)(uint64_t pa, void *opaque);
+
 struct arm32_mmu_root {
     uint64_t pa;
     uint32_t table_size;
@@ -40,5 +42,10 @@ int arm32_mmu_is_enabled(const struct arm32_mmu_state *state);
  */
 int arm32_select_mmu_root(const struct arm32_mmu_state *state,
                           uint32_t va, struct arm32_mmu_root *root);
+int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
+                                  uintptr_t root_va, uint32_t va,
+                                  arm32_phys_to_virt_fn phys_to_virt,
+                                  void *opaque, uint64_t *pa,
+                                  uint64_t *leaf_desc);
 
 #endif
