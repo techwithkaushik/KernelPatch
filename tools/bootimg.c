@@ -1282,7 +1282,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     uint32_t fmt_size = (header_ver >= 3) ? hdr.kernel_addr : hdr.ramdisk_size;
 
     if (page_size < 512 || page_size > 65536 || (page_size & (page_size - 1)) ||
-        hdr.kernel_size == 0 || (uint64_t)page_size + hdr.kernel_size > (uint64_t)total_size ||
+        hdr.kernel_size < sizeof(compress_head) || (uint64_t)page_size + hdr.kernel_size > (uint64_t)total_size ||
         hdr.kernel_size > (uint32_t)(INT32_MAX - (int32_t)page_size)) {
         tools_loge("Invalid or truncated boot image kernel segment/page size.\n");
         fclose(f_orig);
