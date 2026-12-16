@@ -60,7 +60,7 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image, 0x0a00000au); /* Conditional B depends on undefined flags. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0xea00000bu); /* Misaligned target. */
+    put_le32(image, 0xea00000eu); /* Target is exactly one byte past the buffer. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image, 0xea00000au);
     put_le32(image + 0x28, 0);
