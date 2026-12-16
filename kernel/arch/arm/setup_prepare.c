@@ -176,6 +176,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     uint64_t kp_start_offset,
                                     uint64_t kp_end_offset,
                                     uint64_t link_base,
+                                    const void *paging_init_instruction_source,
                                     const void *map_backup_source,
                                     uint64_t map_size,
                                     uint64_t map_backup_available)
@@ -191,7 +192,8 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         kp_arm32_zero_bytes(start, sizeof(*start));
     if (map)
         kp_arm32_zero_bytes(map, sizeof(*map));
-    if (!header || !setup || !start || !map || !map_backup_source ||
+    if (!header || !setup || !start || !map ||
+        !paging_init_instruction_source || !map_backup_source ||
         kp_arm32_validate_payload_header(header) != 0)
         return -1;
 
@@ -289,6 +291,10 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
     map->alloc_size = (int64_t)(HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
                                 MEMORY_RW_SIZE);
     map->paging_init_relo = (uint64_t)setup->paging_init_offset;
+    /* Preserve the original ARM instruction so the paging hook can restore it. */
+    kp_arm32_copy_bytes(&map->paging_init_backup,
+                        paging_init_instruction_source,
+                        sizeof(map->paging_init_backup));
     kp_arm32_copy_bytes(&map->map_symbol, &setup->map_symbol,
                         MAP_SYMBOL_SIZE);
     return 0;
