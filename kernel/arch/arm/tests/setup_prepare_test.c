@@ -267,6 +267,41 @@ int main(void)
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
         setup.paging_init_offset = 0xabc;
+        setup.kernel_size = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.kernel_size = 0x22000000;
+        setup.sprintf_offset = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.sprintf_offset = 0x1122;
+        setup.symbol_lookup_anchor_offset = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.symbol_lookup_anchor_offset = 0x3344;
+        setup.kconfig_offset = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.kconfig_offset = 0x5566;
+        setup.kconfig_size = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.kconfig_size = 0x7788;
+        setup.btf_offset = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.btf_offset = 0x99aa;
+        setup.btf_size = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
+        setup.btf_size = 0xbbcc;
         setup.extra_size = -1;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
