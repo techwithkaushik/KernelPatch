@@ -8,7 +8,7 @@
  * These structures define callback argument layouts and a raw entry snapshot.
  * They are not a binary-compatible replacement for hook_chain_t/fp_hook_chain_t:
  * those contain architecture-specific hook_t storage and remain unsupported
- * until the ARM32 hook installer, transit stubs and dispatcher are integrated.
+ * until the ARM32 hook installer and transit stubs are integrated.
  */
 #include <stddef.h>
 #include <stdint.h>
