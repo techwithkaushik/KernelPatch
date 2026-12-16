@@ -57,7 +57,7 @@ static void test_reject_invalid_inputs(void)
     assert(arm32_resolve_table_memory(UINT64_MAX - 7u, 16u, 1u,
                                       fixture_map, &f, &va) == -1);
     assert(f.calls == 0u);
-    assert(va == (void *)(uintptr_t)0x1u);
+    assert(va == NULL);
 }
 
 static void test_walker_resolver_adapter(void)
@@ -74,6 +74,12 @@ static void test_walker_resolver_adapter(void)
                                         &va, &resolver) == 0);
     assert(va == (uintptr_t)f.memory);
     assert(f.calls == 1u);
+
+    va = (uintptr_t)0x1234u;
+    resolver.map = NULL;
+    assert(arm32_table_resolve_for_walk(f.expected_pa, 1024u, 1024u,
+                                        &va, &resolver) == -1);
+    assert(va == 0u);
 }
 
 static void test_entry_address(void)
@@ -91,8 +97,10 @@ static void test_entry_address(void)
                                      &entry) == 0);
     assert(entry == (void *)&table[4088]);
 
+    entry = (void *)(uintptr_t)0x1u;
     assert(arm32_table_entry_address(table, sizeof(table), 1024u, 4u,
                                      &entry) == -1);
+    assert(entry == NULL);
     assert(arm32_table_entry_address(table, sizeof(table), 512u, 8u,
                                      &entry) == -1);
     assert(arm32_table_entry_address(table, sizeof(table), 0u, 2u,
