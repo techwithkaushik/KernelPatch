@@ -242,36 +242,57 @@ int decompress_gzip(const uint8_t *in_data, size_t in_size, const char *out_path
 
 static int decompress_gzip_to_mem(const uint8_t *in_data, size_t in_size, uint8_t **out_data, uint32_t *out_size)
 {
+    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > UINT_MAX)
+        return -1;
+
+    *out_data = NULL;
+    *out_size = 0;
+
     z_stream strm = { 0 };
     strm.next_in = (Bytef *)in_data;
-    strm.avail_in = in_size;
+    strm.avail_in = (uInt)in_size;
 
     if (inflateInit2(&strm, 16 + MAX_WBITS) != Z_OK) return -1;
 
-    size_t cap = 64 * 1024 * 1024;
+    const size_t max_output = (size_t)INT32_MAX;
+    size_t cap = 64 * 1024;
     uint8_t *out = malloc(cap);
     if (!out) {
         inflateEnd(&strm);
         return -1;
     }
     size_t out_off = 0;
+    int ret = Z_OK;
 
-    uint8_t out_buf[40960]; // 40KB buffer
-    int ret;
-    do {
-        strm.next_out = out_buf;
-        strm.avail_out = sizeof(out_buf);
+    while (ret != Z_STREAM_END) {
+        uint8_t chunk[40960];
+        strm.next_out = chunk;
+        strm.avail_out = (uInt)sizeof(chunk);
         ret = inflate(&strm, Z_NO_FLUSH);
-        if (ret < 0 && ret != Z_STREAM_END) {
+        if (ret != Z_OK && ret != Z_STREAM_END) {
             tools_logi("Error: Gzip inflate failed (err: %d)\n", ret);
             free(out);
             inflateEnd(&strm);
             return -2;
         }
-        size_t have = sizeof(out_buf) - strm.avail_out;
-        if (out_off + have > cap) {
-            size_t new_cap = cap * 2;
-            while (new_cap < out_off + have) new_cap *= 2;
+
+        size_t have = sizeof(chunk) - strm.avail_out;
+        if (have > max_output - out_off) {
+            tools_loge("Gzip output exceeds the supported 32-bit kernel buffer size\n");
+            free(out);
+            inflateEnd(&strm);
+            return -1;
+        }
+        size_t needed = out_off + have;
+        if (needed > cap) {
+            size_t new_cap = cap;
+            while (new_cap < needed) {
+                if (new_cap > max_output / 2) {
+                    new_cap = max_output;
+                    break;
+                }
+                new_cap *= 2;
+            }
             uint8_t *tmp = realloc(out, new_cap);
             if (!tmp) {
                 free(out);
@@ -281,9 +302,16 @@ static int decompress_gzip_to_mem(const uint8_t *in_data, size_t in_size, uint8_
             out = tmp;
             cap = new_cap;
         }
-        memcpy(out + out_off, out_buf, have);
-        out_off += have;
-    } while (ret != Z_STREAM_END);
+        if (have) memcpy(out + out_off, chunk, have);
+        out_off = needed;
+
+        if (ret != Z_STREAM_END && strm.avail_in == 0 && have == 0) {
+            tools_loge("Truncated gzip kernel stream\n");
+            free(out);
+            inflateEnd(&strm);
+            return -2;
+        }
+    }
 
     inflateEnd(&strm);
     *out_data = out;
@@ -527,7 +555,8 @@ int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t 
 
 int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, uint32_t *out_size, int *method_out)
 {
-    if (size < 4) return -1;
+    if (!data || !out_data || !out_size || size < 4 || size > (size_t)INT32_MAX)
+        return -1;
     *out_data = NULL;
     *out_size = 0;
 
