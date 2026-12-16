@@ -59,6 +59,37 @@ static void test_short_sections(void)
     assert(pa == 0xa012345678ull);
 }
 
+static void test_short_truncated_ttbr0_root(void)
+{
+    uint64_t pa = 0;
+    const uint32_t va = 0x01ffffffu;
+    const struct arm32_mmu_root root = {
+        .pa = 0x12345f80ull,
+        .table_size = 128u,
+        .alignment = 128u,
+        .va_base = 0u,
+        .format = ARM32_TRANSLATION_SHORT_DESC,
+        .from_ttbr1 = 0u,
+        .start_level = 1u,
+        .txsz = 7u,
+    };
+
+    memset(short_l1, 0, sizeof(short_l1));
+    short_l1[31] = 0x20000000u | ARM32_SD_L1_SECTION;
+    assert(arm32_short_desc_translate_selected(&root, (uintptr_t)short_l1,
+           va, map_pa, 0, &pa, 0) == 0);
+    assert(pa == 0x200fffffull);
+
+    /* The same selected TTBR0 table cannot address an index beyond its
+     * 32-entry truncated root; va is kept within the selected low region. */
+    {
+        struct arm32_mmu_root malformed = root;
+        malformed.table_size = 64u;
+        assert(arm32_short_desc_translate_selected(&malformed,
+               (uintptr_t)short_l1, va, map_pa, 0, &pa, 0) == -1);
+    }
+}
+
 static void test_short_coarse_pages(void)
 {
     uint64_t pa = 0;
@@ -175,6 +206,7 @@ static void test_lpae_walk(void)
 int main(void)
 {
     test_short_sections();
+    test_short_truncated_ttbr0_root();
     test_short_coarse_pages();
     test_lpae_walk();
     test_lpae_selected_truncated_root();
