@@ -186,8 +186,8 @@ static inline uint64_t pgtable_phys_kernel(uint64_t va)
 
 static inline void local_flush_tlb_all(void)
 {
-    extern void __arm32_flush_tlb_all(void);
-    __arm32_flush_tlb_all();
+    extern void __arm32_flush_tlb_local(void);
+    __arm32_flush_tlb_local();
 }
 
 static inline void flush_tlb_all(void)
