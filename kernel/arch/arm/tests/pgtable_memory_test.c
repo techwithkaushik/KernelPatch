@@ -113,6 +113,18 @@ static void test_entry_address(void)
                                      &entry) == -1);
     assert(arm32_table_entry_address(table, sizeof(table), 0u, 4u,
                                      NULL) == -1);
+
+    /* A valid entry start is insufficient if the complete table wraps. */
+    entry = (void *)(uintptr_t)0x1u;
+    assert(arm32_table_entry_address(
+               (void *)(uintptr_t)(~(uintptr_t)0 - 7u), 8u, 0u, 8u,
+               &entry) == -1);
+    assert(entry == NULL);
+    entry = (void *)(uintptr_t)0x1u;
+    assert(arm32_table_entry_address(
+               (void *)(uintptr_t)(~(uintptr_t)0 - 3u), 4u, 0u, 4u,
+               &entry) == -1);
+    assert(entry == NULL);
 }
 
 static void test_misaligned_mapping(void)
