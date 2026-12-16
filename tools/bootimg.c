@@ -971,7 +971,12 @@ static int avb_preserve_metadata(const char *orig_path, uint64_t orig_offset, co
             rc = 0;
         }
     }
-    fclose(out);
+    if (rc == 0 && fflush(out) != 0) {
+        rc = -1;
+    }
+    if (fclose(out) != 0) {
+        rc = -1;
+    }
 
     if (rc) {
         tools_loge("Cannot update the AVB footer of %s\n", out_path);
