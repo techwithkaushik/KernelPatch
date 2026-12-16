@@ -29,7 +29,8 @@ int arm32_make_entry_patch(uint32_t site_address, uint32_t target_address,
         return ARM32_INSN_INVALID;
 
     if (isa == ARM32_INSN_ARM) {
-        if (site_address & 3u)
+        /* A32 targets must remain in ARM state and be word aligned. */
+        if ((site_address & 3u) || (target_address & 3u))
             return ARM32_INSN_INVALID;
         length = 8;
         if (output_capacity < length)
@@ -37,6 +38,9 @@ int arm32_make_entry_patch(uint32_t site_address, uint32_t target_address,
         write_le32(output, 0xe51ff004u); /* ldr pc, [pc, #-4] */
         write_le32(output + 4, target_address);
     } else if (isa == ARM32_INSN_THUMB) {
+        /* LDR-to-PC interworks using bit[0]; require an explicit Thumb target. */
+        if (!(target_address & 1u))
+            return ARM32_INSN_INVALID;
         uint16_t imm = (site_address & 2u) ? 4u : 0u;
         length = (site_address & 2u) ? 10u : 8u;
         if (output_capacity < length)
