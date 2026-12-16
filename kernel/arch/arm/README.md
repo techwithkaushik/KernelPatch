@@ -102,6 +102,11 @@ from the isolated backend:
 - Only then connect the verified payload to APatch packaging and exercise
   patch/restore on disposable image copies. Do not flash an unverified image.
 
+Run the read-only source audit from the repository root with
+\`python3 tools/arm32-port-audit.py\`. It lists the currently detected blockers;
+add \`--strict\` when a non-zero exit status is desired while blockers remain.
+The audit does not build, patch, or flash anything.
+
 A successful backend compile or APK build is not an acceptance criterion for
 bootability or root availability. Root-management features should be tested
 as normal, user-authorized functionality; this port does not implement
