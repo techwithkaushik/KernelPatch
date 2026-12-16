@@ -161,8 +161,33 @@ static void test_reject_unsupported_or_invalid_state(void)
     assert(arm32_select_mmu_root(&s, 0, 0) == -1);
 }
 
+static void test_root_output_cleared_on_error(void)
+{
+    struct arm32_mmu_state state = {0};
+    struct arm32_mmu_root root = {
+        .pa = 1, .table_size = 2, .alignment = 4, .va_base = 5,
+        .va_start = 6, .va_end = 7, .format = 1, .from_ttbr1 = 1,
+        .start_level = 2, .txsz = 3,
+    };
+
+    state.format = ARM32_TRANSLATION_LPAE;
+    state.ttbcr = (1u << 31) | (1u << 16) | 1u;
+    /* T0SZ=1 and T1SZ=1 leave a gap between the two regions. */
+    assert(arm32_select_mmu_root(&state, 0x70000000u, &root) == -2);
+    assert(root.pa == 0u && root.table_size == 0u &&
+           root.alignment == 0u && root.va_base == 0u &&
+           root.va_start == 0u && root.va_end == 0u &&
+           root.format == 0u && root.from_ttbr1 == 0u &&
+           root.start_level == 0u && root.txsz == 0u);
+
+    root.pa = 99;
+    assert(arm32_select_mmu_root(0, 0, &root) == -1);
+    assert(root.pa == 0u && root.table_size == 0u);
+}
+
 int main(void)
 {
+    test_root_output_cleared_on_error();
     test_mmu_enable_state();
     test_short_descriptor_boundaries();
     test_zero_physical_root_is_valid();
