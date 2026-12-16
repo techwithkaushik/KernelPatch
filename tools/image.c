@@ -32,6 +32,17 @@ static uint32_t read_le32_unaligned(const char *p)
            ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
+kernel_arch_t detect_kernel_arch(const char *img, int32_t imglen)
+{
+    static const unsigned char arm64_magic[4] = { 0x41, 0x52, 0x4d, 0x64 };
+    if (!img || imglen < 0) return KERNEL_ARCH_UNKNOWN;
+    if (is_arm32_zimage(img, imglen)) return KERNEL_ARCH_ARM32;
+    /* Linux arm64 Image header magic is at byte offset 0x38. */
+    if (imglen >= 0x3c && memcmp(img + 0x38, arm64_magic, sizeof(arm64_magic)) == 0)
+        return KERNEL_ARCH_ARM64;
+    return KERNEL_ARCH_UNKNOWN;
+}
+
 int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t imglen)
 {
     const int32_t header_end = 0x3c;
