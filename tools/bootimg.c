@@ -1905,10 +1905,32 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (tail_buf) free(tail_buf);
                 return -4;
             }
-            if (tail_buf && tail_data_len > 0) {
-                fwrite(tail_buf, 1, tail_data_len, f_out);
+            if (tail_buf && tail_data_len > 0 &&
+                fwrite(tail_buf, 1, tail_data_len, f_out) != tail_data_len) {
+                tools_loge("Failed writing preserved boot image tail trailer\n");
+                fclose(f_out);
+                if (compressed_buf) free(compressed_buf);
+                if (extracted_dtb) free(extracted_dtb);
+                if (rest_buf) free(rest_buf);
+                free(tail_buf);
+                free(orig_vbmeta);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
+                return -4;
             }
             long post_tail_pos = ftell(f_out);
+            if (post_tail_pos < 0) {
+                tools_loge("Failed to determine output boot image position\n");
+                fclose(f_out);
+                if (compressed_buf) free(compressed_buf);
+                if (extracted_dtb) free(extracted_dtb);
+                if (rest_buf) free(rest_buf);
+                if (tail_buf) free(tail_buf);
+                free(orig_vbmeta);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
+                return -4;
+            }
             if (post_tail_pos < footer_pos && write_zero_bytes(f_out, footer_pos - post_tail_pos) != 0) {
                 fclose(f_out);
                 if (compressed_buf) free(compressed_buf);
@@ -1921,7 +1943,18 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 // Footer of the original image, copied byte for byte.  Its pointers are
                 // rewritten below, once the metadata is confirmed to be intact at its
                 // new offset.
-                fwrite(&avb, 1, sizeof(avb), f_out);
+                if (fwrite(&avb, 1, sizeof(avb), f_out) != sizeof(avb)) {
+                    tools_loge("Failed writing preserved AVB footer\n");
+                    fclose(f_out);
+                    if (compressed_buf) free(compressed_buf);
+                    if (extracted_dtb) free(extracted_dtb);
+                    if (rest_buf) free(rest_buf);
+                    if (tail_buf) free(tail_buf);
+                    free(orig_vbmeta);
+                    bootsign_free(sign_mat);
+                    avbsign_free_key(avb_key);
+                    return -4;
+                }
                 footer_written = 1;
             }
         } else {
@@ -1931,7 +1964,17 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     }
 
-    fclose(f_out);
+    if (fclose(f_out) != 0) {
+        tools_loge("Failed closing repacked boot image %s\n", out_boot_path);
+        if (compressed_buf) free(compressed_buf);
+        if (extracted_dtb) free(extracted_dtb);
+        if (rest_buf) free(rest_buf);
+        if (tail_buf) free(tail_buf);
+        free(orig_vbmeta);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -4;
+    }
     if (compressed_buf) free(compressed_buf);
     if (extracted_dtb) free(extracted_dtb);
     if (rest_buf) free(rest_buf);
