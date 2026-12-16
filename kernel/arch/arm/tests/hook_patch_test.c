@@ -67,5 +67,28 @@ int main(void)
            patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
     assert(arm32_make_entry_patch(0x2000, 0, ARM32_INSN_THUMB,
            patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
+
+    length = 0xfeedu;
+    assert(arm32_make_entry_patch(0x1000, 0, ARM32_INSN_ARM,
+           patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
+    assert(length == 0);
+
+    /* A short caller buffer must not receive a partial trampoline. */
+    {
+        const uint8_t a32[] = {
+            0x00,0x00,0xa0,0xe1, 0x00,0x00,0xa0,0xe1
+        };
+        unsigned int i;
+        for (i = 0; i < sizeof(patch); i++) patch[i] = 0xa5;
+        length = 0xfeedu;
+        assert(arm32_build_trampoline(0x1000, 0x3000, ARM32_INSN_ARM,
+               a32, sizeof(a32), patch, 15, &length) == ARM32_INSN_NO_SPACE);
+        assert(length == 0);
+        for (i = 0; i < sizeof(patch); i++) assert(patch[i] == 0xa5);
+    }
+    length = 0xfeedu;
+    assert(arm32_build_trampoline(0x1000, 0x3000, ARM32_INSN_ARM,
+           NULL, 8, patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
+    assert(length == 0);
     return 0;
 }
