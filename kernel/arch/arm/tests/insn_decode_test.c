@@ -35,6 +35,12 @@ int main(void)
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_ldr, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
 
+    /* Invalid input must not leave a stale decoded instruction behind. */
+    d.length = 9; d.kind = ARM32_BRANCH_BL; d.target = 0x12345678u;
+    assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, NULL, &d) ==
+           ARM32_INSN_INVALID);
+    assert(d.length == 0 && d.kind == ARM32_BRANCH_NONE && d.target == 0);
+
     assert(arm32_relocate_branch(0x1000, 0x3000, 0, 0, ARM32_INSN_ARM,
            a32_b, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_OK);
     assert(relocated_len == 4 && relocated[0] == 0x01 && relocated[1] == 0xf8 &&
@@ -51,6 +57,10 @@ int main(void)
     assert(arm32_relocate_branch(0x2000, 0x5000, 0, 0, ARM32_INSN_THUMB,
            t16_beq, relocated, sizeof(relocated), &relocated_len) ==
            ARM32_INSN_BRANCH_OUT_OF_RANGE);
+    relocated_len = 0xff;
+    assert(arm32_relocate_branch(0x1000, 0x3000, 0, 0, ARM32_INSN_ARM,
+           NULL, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_INVALID);
+    assert(relocated_len == 0);
 
     /* Internal branch targets are remapped to the corresponding relocated
      * instruction, while ordinary instructions are copied byte-for-byte. */
@@ -76,5 +86,27 @@ int main(void)
     assert(arm32_relocate_block(0x1000, 0x3000, ARM32_INSN_ARM,
            a32_block, 6, relocated, sizeof(relocated), &block_len) ==
            ARM32_INSN_INVALID);
+
+    /* A late branch failure must not publish a partially relocated block. */
+    {
+        const uint8_t late_failure[] = {
+            0x00,0x00,0xa0,0xe1, /* ordinary instruction, would copy first */
+            0x00,0x00,0x00,0xea  /* branch out of range from relocated address */
+        };
+        uint8_t untouched[8];
+        unsigned int i;
+        for (i = 0; i < sizeof(untouched); i++) untouched[i] = 0xa5;
+        block_len = 0xfeedu;
+        assert(arm32_relocate_block(0x1000, 0x90000000u, ARM32_INSN_ARM,
+               late_failure, sizeof(late_failure), untouched, sizeof(untouched),
+               &block_len) == ARM32_INSN_BRANCH_OUT_OF_RANGE);
+        assert(block_len == 0);
+        for (i = 0; i < sizeof(untouched); i++) assert(untouched[i] == 0xa5);
+    }
+    block_len = 0xfeedu;
+    assert(arm32_relocate_block(0x1000, 0x3000, ARM32_INSN_ARM,
+           NULL, sizeof(a32_block), relocated, sizeof(relocated), &block_len) ==
+           ARM32_INSN_INVALID);
+    assert(block_len == 0);
     return 0;
 }
