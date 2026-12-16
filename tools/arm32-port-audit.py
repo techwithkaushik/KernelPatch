@@ -42,6 +42,7 @@ def main() -> int:
         setup_c = read(root, "kernel/base/setup.c")
         makefile = read(root, "kernel/Makefile")
         patch_c = read(root, "tools/patch.c")
+        image_c = read(root, "tools/image.c")
     except RuntimeError as exc:
         print(f"AUDIT ERROR: {exc}", file=sys.stderr)
         return 2
@@ -80,6 +81,15 @@ def main() -> int:
         blockers.append("host patcher intentionally rejects ARM32 zImage payloads")
     else:
         print("PASS: no known ARM32 zImage fail-closed marker; review before enabling")
+
+    parser_start = image_c.find("int get_arm32_zimage_info(")
+    parser_body = image_c[parser_start:] if parser_start >= 0 else ""
+    clear_at = parser_body.find("memset(info, 0, sizeof(*info))")
+    validate_at = parser_body.find("if (!img || !is_arm32_zimage")
+    if parser_start < 0 or clear_at < 0 or validate_at < 0 or clear_at > validate_at:
+        blockers.append("ARM32 zImage parser does not clear output metadata before validation")
+    else:
+        print("PASS: ARM32 zImage parser clears output metadata before validation")
 
     print()
     if blockers:
