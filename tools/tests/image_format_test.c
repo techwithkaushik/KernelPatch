@@ -27,6 +27,8 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     assert(get_arm32_zimage_info(NULL, image, sizeof(image)) == -1);
 
+    /* A32 B +0x28 from PC=image+8 reaches the 0x30-byte entry. */
+    put_le32(image, 0xea00000au);
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
     assert(is_arm32_zimage(image, sizeof(image)));
     assert(is_arm32_zimage(image, 0x28));
@@ -38,9 +40,19 @@ int main(void)
     assert(info.start_address == 0x80008000u);
     assert(info.end_address == 0x80100000u);
     assert(info.linked_size == 0x000f8000u);
+    assert(info.entry_branch == 0xea00000au);
+    assert(info.entry_offset == 0x30u);
 
     put_le32(image + 0x2c, 0x80008000u);
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image + 0x2c, 0x80100000u);
+    put_le32(image, 0xeafffffau); /* Branch target before header. */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image, 0xfa00000au); /* BLX/unconditional extension, not A32 B. */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image, 0xea00000bu); /* Misaligned target. */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image, 0xea00000au);
     put_le32(image + 0x28, 0);
     put_le32(image + 0x2c, 0x80100000u);
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
