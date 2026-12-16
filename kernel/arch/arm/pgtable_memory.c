@@ -59,7 +59,8 @@ int arm32_table_entry_address(void *table_va, uint32_t table_size,
         return -1;
 
     base = (uintptr_t)table_va;
-    if ((base & ((uintptr_t)entry_size - 1u)) != 0u)
+    if ((base & ((uintptr_t)entry_size - 1u)) != 0u ||
+        base > (~(uintptr_t)0) - (uintptr_t)table_size)
         return -1;
 
     offset = (uintptr_t)index * (uintptr_t)entry_size;
