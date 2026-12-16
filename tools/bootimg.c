@@ -1432,8 +1432,24 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (method == 5) { // BZIP2
             tools_logi(" Compressing new kernel with BZIP2 (Level 9)...\n");
 
-            unsigned int max_out_size = (unsigned int)(raw_k_size * 1.01) + 600;
-            compressed_buf = (uint8_t *)malloc(max_out_size);
+            /*
+             * bzip2's documented destination bound is source + 1% + 600.
+             * Compute it in 64 bits: the previous float-to-unsigned conversion
+             * could wrap on 32-bit userspace for large kernels.
+             */
+            uint64_t max_out_size64 = (uint64_t)raw_k_size +
+                                      (uint64_t)raw_k_size / 100u + 601u;
+            if (max_out_size64 > (uint64_t)INT32_MAX ||
+                max_out_size64 > (uint64_t)UINT_MAX) {
+                tools_loge("BZIP2 output bound exceeds the supported 32-bit buffer size\n");
+                if (extracted_dtb) free(extracted_dtb);
+                fclose(f_orig);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
+                return -1;
+            }
+            unsigned int max_out_size = (unsigned int)max_out_size64;
+            compressed_buf = (uint8_t *)malloc((size_t)max_out_size);
             if (!compressed_buf) {
                 if (extracted_dtb) free(extracted_dtb);
                 fclose(f_orig);
