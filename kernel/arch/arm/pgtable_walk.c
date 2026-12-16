@@ -168,8 +168,12 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
                     root->table_size / 4u, phys_to_virt, opaque, pa,
                     &leaf, &shift);
         if (rc == ARM32_PGTABLE_OK &&
-            !arm32_mapping_within_root(root, va, shift))
+            !arm32_mapping_within_root(root, va, shift)) {
+            /* Do not leak a translation for a mapping crossing this root. */
+            *pa = 0;
+            leaf = 0;
             return ARM32_PGTABLE_INVALID;
+        }
         if (leaf_desc)
             *leaf_desc = leaf;
         return rc;
