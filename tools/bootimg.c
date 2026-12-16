@@ -686,7 +686,7 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
 
         free(chunk);
         LZ4F_freeDecompressionContext(dctx);
-        if (failed || hint != 0 || src_pos != size) {
+        if (failed || hint != 0) {
             free(dst);
             return -1;
         }
