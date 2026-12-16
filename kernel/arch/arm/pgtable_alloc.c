@@ -10,7 +10,12 @@ int arm32_alloc_table_page(arm32_table_alloc_fn alloc,
     arm32_table_page_t page;
     uintptr_t va;
 
-    if (!alloc || !zero || !release || !page_out)
+    if (!page_out)
+        return -1;
+    page_out->pa = 0;
+    page_out->va = 0;
+    page_out->size = 0;
+    if (!alloc || !zero || !release)
         return -1;
 
     page.pa = 0;
