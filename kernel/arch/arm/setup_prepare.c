@@ -165,15 +165,16 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
     uint64_t backup_size, start_image_size, start_copy_size, runtime_size;
     uint64_t kp_end_image_offset;
 
+    /*
+     * Treat start/map as output structures. Clear whichever outputs are
+     * available even when another required input pointer is invalid.
+     */
+    if (start)
+        kp_arm32_zero_bytes(start, sizeof(*start));
+    if (map)
+        kp_arm32_zero_bytes(map, sizeof(*map));
     if (!header || !setup || !start || !map || !map_backup_source)
         return -1;
-
-    /*
-     * Treat start/map as output structures. Clear them before validation so
-     * a rejected preset cannot leave stale metadata from an earlier attempt.
-     */
-    kp_arm32_zero_bytes(start, sizeof(*start));
-    kp_arm32_zero_bytes(map, sizeof(*map));
 
     /*
      * These fields are signed in the shared on-disk ABI. Reject negative
