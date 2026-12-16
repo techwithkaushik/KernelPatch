@@ -42,7 +42,7 @@ int main(void)
     assert(info.start_address == 0x80008000u);
     assert(info.end_address == 0x80100000u);
     assert(info.linked_size == 0x000f8000u);
-    assert(info.entry_branch == 0xea000002u);
+    assert(info.entry_branch == 0xea000005u);
     assert(info.entry_offset == 0x3cu);
 
     put_le32(image + 0x2c, 0x80008000u);
@@ -64,6 +64,7 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     put_le32(image + 0x20, 0xea000006u); /* Target is exactly one byte past the buffer. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image + 0x20, 0xea000005u);
     put_le32(image + 0x28, 0);
     put_le32(image + 0x2c, 0x80100000u);
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
