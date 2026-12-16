@@ -663,19 +663,17 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
         while (1) {
             uint32_t block_size;
 
-            if (p + 4 > end)
+            if ((size_t)(end - p) < sizeof(block_size))
                 break;
 
-            memcpy(&block_size, p, 4);
-            p += 4;
+            memcpy(&block_size, p, sizeof(block_size));
+            p += sizeof(block_size);
 
             if (block_size == 0)
                 break;
 
-            if (block_size > LZ4_compressBound(LZ4_BLOCK_SIZE))
-                goto fail;
-
-            if (p + block_size > end)
+            if (block_size > (uint32_t)LZ4_compressBound(LZ4_BLOCK_SIZE) ||
+                (size_t)(end - p) < (size_t)block_size)
                 goto fail;
 
             int decoded = LZ4_decompress_safe(
@@ -690,10 +688,20 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
 
             decoded_any = 1;
 
-            if (out_off + (size_t)decoded > out_cap) {
-                size_t new_cap = out_cap * 2;
-                while (new_cap < out_off + (size_t)decoded)
+            if ((size_t)decoded > (size_t)INT32_MAX - out_off)
+                goto fail;
+            size_t required = out_off + (size_t)decoded;
+            if (required > out_cap) {
+                size_t new_cap = out_cap;
+                while (new_cap < required) {
+                    if (new_cap > (size_t)INT32_MAX / 2) {
+                        new_cap = (size_t)INT32_MAX;
+                        break;
+                    }
                     new_cap *= 2;
+                }
+                if (new_cap < required)
+                    goto fail;
 
                 uint8_t *tmp = realloc(out, new_cap);
                 if (!tmp)
@@ -923,7 +931,10 @@ static int file_range_equal(const char *a_path, uint64_t a_offset, const char *b
     uint8_t *b_buf = malloc(chunk);
     FILE *a = fopen(a_path, "rb");
     FILE *b = fopen(b_path, "rb");
-    if (!a_buf || !b_buf || !a || !b) goto out;
+    if (!a_buf || !b_buf || !a || !b ||
+        a_offset > (uint64_t)LONG_MAX || b_offset > (uint64_t)LONG_MAX ||
+        size > (uint64_t)LONG_MAX - a_offset ||
+        size > (uint64_t)LONG_MAX - b_offset) goto out;
     if (fseek(a, (long)a_offset, SEEK_SET) != 0 || fseek(b, (long)b_offset, SEEK_SET) != 0) goto out;
     for (uint64_t done = 0; done < size; done += chunk) {
         size_t n = (size - done) < chunk ? (size_t)(size - done) : chunk;
@@ -1160,7 +1171,9 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
         uint64_t vb_sz = avb_read_be64(ft.vbmeta_size);
         uint8_t hdr32[32];
         if (vb_sz >= AVB_VBMETA_MIN_SIZE &&
-            vb_off + 32 <= (uint64_t)(total - (long)sizeof(ft)) &&
+            vb_off <= (uint64_t)(total - (long)sizeof(ft)) &&
+            vb_sz <= (uint64_t)(total - (long)sizeof(ft)) - vb_off &&
+            vb_off <= (uint64_t)LONG_MAX - 32u &&
             fseek(fp, (long)vb_off, SEEK_SET) == 0 &&
             fread(hdr32, 1, sizeof(hdr32), fp) == sizeof(hdr32) &&
             memcmp(hdr32, "AVB0", 4) == 0) {
