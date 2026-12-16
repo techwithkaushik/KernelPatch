@@ -36,6 +36,15 @@ int kp_arm32_start_image_size(uint64_t kpimg_size, uint64_t kp_start,
     return kp_arm32_u64_sub(kpimg_size, image_offset, result);
 }
 
+int kp_arm32_start_runtime_size(uint64_t kp_start, uint64_t kp_end,
+                                uint64_t *result)
+{
+    if (!result || kp_end <= kp_start)
+        return -1;
+    *result = kp_end - kp_start;
+    return 0;
+}
+
 int kp_arm32_start_copy_size(uint64_t start_image_size, uint64_t extra_size,
                              uint64_t *result)
 {
@@ -111,12 +120,14 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     uint64_t kernel_pa,
                                     uint64_t kpimg_size,
                                     uint64_t kp_start_offset,
+                                    uint64_t kp_end_offset,
                                     uint64_t link_base,
                                     const void *map_backup_source,
                                     uint64_t map_size,
                                     uint64_t map_backup_available)
 {
-    uint64_t backup_size, start_image_size, start_copy_size;
+    uint64_t backup_size, start_image_size, start_copy_size, runtime_size;
+    uint64_t kp_end_image_offset;
 
     if (!header || !setup || !start || !map || !map_backup_source)
         return -1;
@@ -140,6 +151,11 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset,
                                   link_base, &start_image_size) ||
+        kp_arm32_start_runtime_size(kp_start_offset, kp_end_offset,
+                                    &runtime_size) ||
+        kp_arm32_u64_sub(kp_end_offset, link_base, &kp_end_image_offset) ||
+        kp_end_image_offset > kpimg_size ||
+        runtime_size > ((uint64_t)~(uint64_t)0 >> 1) ||
         start_image_size > ((uint64_t)~(uint64_t)0 >> 1) ||
         kp_arm32_start_copy_size(start_image_size,
                                  (uint64_t)setup->extra_size,
@@ -182,7 +198,9 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                         sizeof(map->kernel_version));
     map->map_offset = setup->map_offset;
     map->start_offset = setup->start_offset;
-    map->start_size = (int64_t)start_image_size;
+    /* Runtime code/data extent is _kp_end - _kp_start, not the
+     * relocated image tail (_kpimg_size - (_kp_start - _link_base)). */
+    map->start_size = (int64_t)runtime_size;
     map->start_img_size = (int64_t)start_image_size;
     map->extra_size = setup->extra_size;
     map->alloc_size = (int64_t)(HOOK_ALLOC_SIZE + MEMORY_ROX_SIZE +
