@@ -1209,8 +1209,8 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                               const bootsign_opts_t *sign_opts) {
     tools_logi(" Starting automatic repack...\n");
 
-    if (!new_kernel || new_kernel_size == 0) {
-        tools_loge("repack requires a non-empty kernel image\n");
+    if (!new_kernel || new_kernel_size == 0 || new_kernel_size > (uint32_t)INT32_MAX) {
+        tools_loge("repack requires a non-empty kernel image within the supported 32-bit buffer size\n");
         return -1;
     }
 
@@ -1435,12 +1435,27 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     }
     tools_logi("Final kernel size after compression (if applied): %u bytes\n", final_k_size);
+    if (final_k_size == 0 || final_k_size > (uint32_t)INT32_MAX ||
+        dtb_size > (uint32_t)INT32_MAX - final_k_size ||
+        final_k_size + dtb_size > (uint32_t)INT32_MAX - (page_size - 1) ||
+        fmt_size > (uint32_t)INT32_MAX - (page_size - 1)) {
+        tools_loge("Repacked kernel or boot section size exceeds supported 32-bit alignment limits\n");
+        if (compressed_buf && compressed_buf != old_k_full) free(compressed_buf);
+        if (old_k_full) free(old_k_full);
+        if (extracted_dtb) free(extracted_dtb);
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -1;
+    }
+
     uint32_t old_k_aligned = ALIGN(hdr.kernel_size, page_size);
     uint32_t rest_data_offset = page_size + old_k_aligned;
-    uint32_t rest_data_size = (total_size > rest_data_offset) ? (total_size - rest_data_offset) : 0;
+    uint32_t rest_data_size = (total_size > (long)rest_data_offset) ?
+                              (uint32_t)(total_size - (long)rest_data_offset) : 0;
     hdr.kernel_size = final_k_size + dtb_size;
     uint32_t new_k_total_aligned = ALIGN(hdr.kernel_size, page_size);
-    uint32_t checksum_aligned = ALIGN(fmt_size , page_size);
+    uint32_t checksum_aligned = ALIGN(fmt_size, page_size);
     uint32_t footer_reserve = has_avb ? (uint32_t)sizeof(avb) : 0;
 
     /*
