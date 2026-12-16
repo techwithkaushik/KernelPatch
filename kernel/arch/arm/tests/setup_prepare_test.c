@@ -116,7 +116,7 @@ int main(void)
         map.start_offset = 0x4000;
         map.kernel_pa = 0xFFFFFFFFFFFFFFF0ULL;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
-        map.kernel_pa = 0xFFFFFFFFFF000000ULL;
+        map.kernel_pa = 0xFFFFFFFFFFFF0000ULL;
         map.start_offset = 0;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         CHECK(kp_arm32_build_map_memory_plan(&map, 0) == -1);
