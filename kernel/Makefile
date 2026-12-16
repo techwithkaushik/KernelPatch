@@ -39,7 +39,7 @@ ARM32_INCLUDE := -I. -Iinclude -Ipatch/include -Ilinux -Ilinux/include \
 ARM32_SRCS := base/setup.c base/puff/puff.c arch/arm/setup_prepare.c arch/arm/mmu.c arch/arm/pgtable_walk.c arch/arm/pgtable_update.c arch/arm/pgtable_memory.c arch/arm/pgtable_alloc.c arch/arm/insn.c \
               arch/arm/insn_reloc.c arch/arm/hook_patch.c arch/arm/setup1.S \
               arch/arm/cache.S arch/arm/puff/setjmp.S arch/arm/setup_primitives.S \
-              arch/arm/atomic_check.c, arch/arm/tests/hook_abi_test.c
+              arch/arm/atomic_check.c
 ARM32_OBJS := $(patsubst %.c,$(ARM32_OBJDIR)/%.o,$(filter %.c,$(ARM32_SRCS))) \
               $(patsubst %.S,$(ARM32_OBJDIR)/%.o,$(filter %.S,$(ARM32_SRCS)))
 
@@ -171,10 +171,6 @@ x86: hdr ${X86_TARGET}
 $(ARM32_OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(ARM32_CC) $(ARM32_CFLAGS) $(ARM32_INCLUDE) -c -o $@ $<
-
-$(ARM32_OBJDIR)/arch/arm/tests/hook_abi_test.o: arch/arm/tests/hook_abi_test.c arch/arm/hook_abi.h
-	@mkdir -p $(dir $@)
-	$(ARM32_CC) $(ARM32_CFLAGS) $(ARM32_INCLUDE) -Iarch/arm -c -o $@ $<
 
 $(ARM32_OBJDIR)/%.o: %.S
 	@mkdir -p $(dir $@)
