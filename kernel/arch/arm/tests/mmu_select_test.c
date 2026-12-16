@@ -117,6 +117,14 @@ static void test_lpae_root_selection(void)
     assert(r.va_start == 0x80000000ull && r.va_end == (1ull << 32));
     assert(r.va_base == 0u && r.table_size == 32u);
 
+    /* T0SZ=7, T1SZ=0: TTBR1 is the high complement of the 32 MiB
+     * TTBR0 region and retains a full four-entry L1 table. */
+    s.ttbcr = (1u << 31) | 7u;
+    assert(arm32_select_mmu_root(&s, 0x02000000u, &r) == 0);
+    assert(r.from_ttbr1 == 1u && r.txsz == 0u);
+    assert(r.va_start == 0x02000000ull && r.va_end == (1ull << 32));
+    assert(r.va_base == 0u && r.table_size == 32u);
+
     /* TxSZ=7 uses a 128-byte truncated L2 root. */
     s.ttbcr = (1u << 31) | 7u;
     assert(arm32_select_mmu_root(&s, 0x01ffffffu, &r) == 0);
