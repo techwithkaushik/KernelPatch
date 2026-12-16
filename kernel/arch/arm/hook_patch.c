@@ -22,9 +22,11 @@ int arm32_make_entry_patch(uint32_t site_address, uint32_t target_address,
 {
     uint32_t length;
 
-    if (!output || !patch_length || !target_address || (site_address & 1u))
+    if (!patch_length)
         return ARM32_INSN_INVALID;
     *patch_length = 0;
+    if (!output || !target_address || (site_address & 1u))
+        return ARM32_INSN_INVALID;
 
     if (isa == ARM32_INSN_ARM) {
         if (site_address & 3u)
@@ -62,13 +64,16 @@ int arm32_build_trampoline(uint32_t original_address, uint32_t destination_addre
                            uint32_t *output_length)
 {
     uint8_t patch_probe[16];
+    uint8_t staged[ARM32_RELOC_MAX_INSNS * 4u + 16u];
     uint32_t required_patch = 0, relocated_length = 0, jump_length = 0;
     uint32_t resume_address;
     int rc;
 
-    if (!input || !output || !output_length || input_length == 0)
+    if (!output_length)
         return ARM32_INSN_INVALID;
     *output_length = 0;
+    if (!input || !output || input_length == 0)
+        return ARM32_INSN_INVALID;
 
     if (original_address > 0xFFFFFFFFu - input_length ||
         destination_address > 0xFFFFFFFFu - input_length)
@@ -85,7 +90,7 @@ int arm32_build_trampoline(uint32_t original_address, uint32_t destination_addre
 
     /* Relocation is bounded and never expands instructions. */
     rc = arm32_relocate_block(original_address, destination_address, isa,
-                              input, input_length, output, output_capacity,
+                              input, input_length, staged, (uint32_t)sizeof(staged),
                               &relocated_length);
     if (rc != ARM32_INSN_OK)
         return rc;
@@ -100,12 +105,19 @@ int arm32_build_trampoline(uint32_t original_address, uint32_t destination_addre
         return ARM32_INSN_INVALID;
     rc = arm32_make_entry_patch(destination_address + relocated_length,
                                 resume_address, isa,
-                                output + relocated_length,
-                                output_capacity - relocated_length,
+                                staged + relocated_length,
+                                (uint32_t)sizeof(staged) - relocated_length,
                                 &jump_length);
     if (rc != ARM32_INSN_OK)
         return rc;
 
+    if (relocated_length + jump_length > output_capacity)
+        return ARM32_INSN_NO_SPACE;
+    {
+        uint32_t i;
+        for (i = 0; i < relocated_length + jump_length; i++)
+            output[i] = staged[i];
+    }
     *output_length = relocated_length + jump_length;
     return ARM32_INSN_OK;
 }
