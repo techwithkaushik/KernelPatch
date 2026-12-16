@@ -16,6 +16,8 @@ int kp_arm32_u64_sub(uint64_t a, uint64_t b, uint64_t *result);
 int kp_arm32_phys_addr(uint64_t kernel_pa, uint64_t offset, uint64_t *result);
 int kp_arm32_start_image_size(uint64_t kpimg_size, uint64_t kp_start,
                               uint64_t link_base, uint64_t *result);
+int kp_arm32_start_runtime_size(uint64_t kp_start, uint64_t kp_end,
+                                uint64_t *result);
 int kp_arm32_start_copy_size(uint64_t start_image_size, uint64_t extra_size,
                              uint64_t *result);
 int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
@@ -67,6 +69,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     uint64_t kernel_pa,
                                     uint64_t kpimg_size,
                                     uint64_t kp_start_offset,
+                                    uint64_t kp_end_offset,
                                     uint64_t link_base,
                                     const void *map_backup_source,
                                     uint64_t map_size,
