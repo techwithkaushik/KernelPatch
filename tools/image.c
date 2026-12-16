@@ -46,31 +46,57 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
 
     /* The ARM zImage header stores linker symbols at 0x28 and 0x2c. */
     /*
-     * The ARM zImage header contains eight 32-bit entry words. The branch
-     * that skips the 0x00..0x1f words is at 0x20; its architectural PC is
-     * image_base + 0x28. Refuse Thumb, BLX, and non-branch opcodes rather
-     * than treating a magic-only match as a valid image.
+     * Linux enters the zImage in A32 state. CONFIG_THUMB2_KERNEL switches
+     * state with "sub pc, pc, #3" at 0x1c before executing W(b) at 0x20.
+     * Recognize that exact state-switch instruction; do not infer Thumb
+     * merely from a branch-shaped byte sequence.
      */
+    uint32_t state_switch = read_le32_unaligned(img + 0x1c);
     uint32_t branch = read_le32_unaligned(img + ARM32_ZIMAGE_BRANCH_OFFSET);
-    uint32_t opcode = (branch >> 25) & 7u;
-    uint32_t condition = branch >> 28;
-    uint32_t imm24 = branch & 0x00ffffffu;
-    int32_t signed_imm24 = (imm24 & 0x00800000u)
-                               ? (int32_t)(imm24 | 0xff000000u)
-                               : (int32_t)imm24;
-    int64_t target = ARM32_ZIMAGE_BRANCH_OFFSET + 8 + ((int64_t)signed_imm24 * 4);
     uint32_t start = read_le32_unaligned(img + 0x28);
     uint32_t end = read_le32_unaligned(img + 0x2c);
+    int64_t target;
+    int is_thumb = state_switch == 0xe24ff003u;
 
-    /*
-     * The decompressor entry must be an unconditional A32 B instruction.
-     * Conditional branches depend on CPSR flags that are not part of the
-     * bootloader hand-off contract; BL would also overwrite LR before the
-     * decompressor establishes its own call frame. Reject both encodings.
-     */
-    if (opcode != 5u || condition != 0xeu || (branch & 0x01000000u) != 0 ||
-        target < header_end || target >= imglen || (target & 3) != 0)
-        return -1;
+    if (is_thumb) {
+        const unsigned char *b = (const unsigned char *)img + ARM32_ZIMAGE_BRANCH_OFFSET;
+        uint16_t first = (uint16_t)b[0] | ((uint16_t)b[1] << 8);
+        uint16_t second = (uint16_t)b[2] | ((uint16_t)b[3] << 8);
+        unsigned int s = (first >> 10) & 1u;
+        unsigned int j1 = (second >> 13) & 1u;
+        unsigned int j2 = (second >> 11) & 1u;
+        unsigned int i1 = !(j1 ^ s);
+        unsigned int i2 = !(j2 ^ s);
+        uint32_t imm25 = (s << 24) | (i1 << 23) | (i2 << 22) |
+                         ((uint32_t)(first & 0x03ffu) << 12) |
+                         ((uint32_t)(second & 0x07ffu) << 1);
+        int32_t displacement = (imm25 & 0x01000000u)
+                                   ? (int32_t)(imm25 | 0xfe000000u)
+                                   : (int32_t)imm25;
+
+        /* W(b) must be an unconditional Thumb-2 B.W, never BL/BLX/B<cond>.W. */
+        if ((first & 0xf800u) != 0xf000u ||
+            (second & 0xd000u) != 0x9000u)
+            return -1;
+        target = (int64_t)ARM32_ZIMAGE_BRANCH_OFFSET + 4 + displacement;
+        if (target < header_end || target >= imglen || (target & 1) != 0)
+            return -1;
+    } else {
+        uint32_t opcode = (branch >> 25) & 7u;
+        uint32_t condition = branch >> 28;
+        uint32_t imm24 = branch & 0x00ffffffu;
+        int32_t signed_imm24 = (imm24 & 0x00800000u)
+                                   ? (int32_t)(imm24 | 0xff000000u)
+                                   : (int32_t)imm24;
+        target = ARM32_ZIMAGE_BRANCH_OFFSET + 8 + ((int64_t)signed_imm24 * 4);
+
+        /* A32 unconditional B only: reject BL, BLX and conditional branches. */
+        if (opcode != 5u || condition != 0xeu ||
+            (branch & 0x01000000u) != 0 ||
+            target < header_end || target >= imglen || (target & 3) != 0)
+            return -1;
+    }
+
     if (end <= start || (start & 3u))
         return -1;
 
@@ -79,6 +105,7 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
     info->linked_size = end - start;
     info->entry_branch = branch;
     info->entry_offset = (uint32_t)target;
+    info->entry_instruction_set = is_thumb ? 1u : 0u;
     return 0;
 }
 
