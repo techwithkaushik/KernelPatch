@@ -129,6 +129,8 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
     uint64_t alignment_mask;
     uint8_t use_ttbr1;
 
+    if (root)
+        *root = (struct arm32_mmu_root){0};
     if (!state || !root)
         return -1;
     if (state->format == ARM32_TRANSLATION_LPAE) {
