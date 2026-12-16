@@ -63,6 +63,16 @@ int main(void)
     image[0x22] = 0x0c; image[0x23] = 0x80;
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
 
+    /* Reject a Thumb branch into the metadata header and one past the file. */
+    image[0x22] = 0x0a; image[0x23] = 0xb8; /* target 0x38 */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    image[0x22] = 0x0e; image[0x23] = 0xb8; /* target 0x40 */
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+
+    /* A Thumb state switch followed by an A32 branch is not a valid header. */
+    put_le32(image + 0x20, 0xea000005u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+
     /* Restore the valid A32 fixture for the remaining negative tests. */
     put_le32(image + 0x1c, 0xe1a00000u);
     put_le32(image + 0x20, 0xea000005u);
