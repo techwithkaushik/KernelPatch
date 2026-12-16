@@ -172,3 +172,15 @@ really refers to `plan.destination_pa`. The host tests exercise disjoint,
 forward-overlap, backward-overlap, and pre-write rejection cases. They have
 been added to `tools/arm32-test.sh`; they have not been executed in this work
 session.
+
+## ARM/Thumb entry-patch state validation
+
+The offline entry-patch builder now validates the interworking state of its
+literal target before emitting any bytes: A32 patches require a word-aligned
+ARM-state target, while Thumb patches require bit[0] set to request Thumb
+state on the load-to-PC interworking branch. This prevents a caller from
+silently generating a patch that branches into the wrong instruction set.
+The output buffer and reported patch length remain unchanged/zero on these
+validation failures. This is still a byte-builder only; it does not make live
+text modification safe or provide CPU rendezvous, writable aliases, or
+instruction-cache synchronization.
