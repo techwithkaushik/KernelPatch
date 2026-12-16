@@ -518,8 +518,8 @@ jobs:
             -h "build-kptools-${{ matrix.abi }}/kptools" | tee kptools-elf.txt
           grep -q "${{ matrix.elf_class }}" kptools-elf.txt
           grep -q "${{ matrix.elf_machine }}" kptools-elf.txt
-          "build-kptools-${{ matrix.abi }}/kptools" --help > kptools-help.txt || true
-          grep -q "Kernel Image Patch Tools" kptools-help.txt
+          strings "build-kptools-${{ matrix.abi }}/kptools" | grep -q "Kernel Image Patch Tools"
+          printf '%s\n' "Cross-compiled binary is inspected, not executed on the x86_64 runner." > kptools-build-note.txt
 
       - name: Stage ABI-labelled tool
         run: |
@@ -528,7 +528,7 @@ jobs:
           install -m 0755 "build-kptools-${{ matrix.abi }}/kptools" \
             "artifact/${{ matrix.abi }}/libkptools.so"
           cp kptools-elf.txt "artifact/${{ matrix.abi }}/"
-          cp kptools-help.txt "artifact/${{ matrix.abi }}/"
+          cp kptools-build-note.txt "artifact/${{ matrix.abi }}/"
 
       - uses: actions/upload-artifact@v4
         with:
