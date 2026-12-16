@@ -81,6 +81,8 @@ static void test_short_truncated_ttbr0_root(void)
         .table_size = 128u,
         .alignment = 128u,
         .va_base = 0u,
+        .va_start = 0u,
+        .va_end = 0x02000000ull,
         .format = ARM32_TRANSLATION_SHORT_DESC,
         .from_ttbr1 = 0u,
         .start_level = 1u,
@@ -136,6 +138,8 @@ static void test_lpae_selected_truncated_root(void)
         .table_size = 4096u,
         .alignment = 4096u,
         .va_base = 0xc0000000u,
+        .va_start = 0xc0000000ull,
+        .va_end = 1ull << 32,
         .format = ARM32_TRANSLATION_LPAE,
         .from_ttbr1 = 1u,
         .start_level = 2u,
@@ -168,6 +172,8 @@ static void test_lpae_selected_truncated_root(void)
         small.table_size = 128u;
         small.alignment = 128u;
         small.va_base = 0xfe000000u;
+        small.va_start = 0xfe000000ull;
+        small.va_end = 1ull << 32;
         small.txsz = 7u;
         lpae_l2[0] = 0x62000000ull | ARM32_LPAE_DESC_BLOCK;
         assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
