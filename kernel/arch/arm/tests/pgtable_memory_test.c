@@ -60,6 +60,22 @@ static void test_reject_invalid_inputs(void)
     assert(va == (void *)(uintptr_t)0x1u);
 }
 
+static void test_walker_resolver_adapter(void)
+{
+    struct fixture f = { .expected_pa = 0x9000ull,
+                         .expected_size = 1024u };
+    struct arm32_table_resolver_context resolver = {
+        .map = fixture_map,
+        .context = &f,
+    };
+    uintptr_t va = 0u;
+
+    assert(arm32_table_resolve_for_walk(f.expected_pa, 1024u, 1024u,
+                                        &va, &resolver) == 0);
+    assert(va == (uintptr_t)f.memory);
+    assert(f.calls == 1u);
+}
+
 static void test_entry_address(void)
 {
     unsigned char table[4096] __attribute__((aligned(8)));
@@ -124,5 +140,6 @@ int main(void)
     test_null_mapping();
     test_misaligned_mapping();
     test_entry_address();
+    test_walker_resolver_adapter();
     return 0;
 }
