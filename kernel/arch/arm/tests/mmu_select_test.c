@@ -32,6 +32,7 @@ static void test_short_descriptor_boundaries(void)
 
     /* N=1: the split is 0x80000000; TTBR0 alignment is 8 KiB. */
     s.n = 1;
+    s.ttbcr = 1u;
     assert(arm32_select_mmu_root(&s, 0x7fffffffu, &r) == 0);
     assert(r.pa == 0x12344000ull);
     assert(r.from_ttbr1 == 0);
@@ -41,6 +42,7 @@ static void test_short_descriptor_boundaries(void)
 
     /* N=7: the split is 0x02000000; TTBR0 alignment is 128 bytes. */
     s.n = 7;
+    s.ttbcr = 7u;
     assert(arm32_select_mmu_root(&s, 0x01ffffffu, &r) == 0);
     assert(r.pa == 0x12345f80ull);
     assert(r.from_ttbr1 == 0);
@@ -127,9 +129,15 @@ static void test_reject_unsupported_or_invalid_state(void)
 
     s.format = ARM32_TRANSLATION_SHORT_DESC;
     s.n = 8;
+    s.ttbcr = 8u;
     assert(arm32_select_mmu_root(&s, 0, &r) == -1);
+    s.n = 0;
+    s.ttbcr = 0u;
+    s.format = ARM32_TRANSLATION_LPAE;
+    assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == -1);
 
     s.n = 0;
+    s.ttbcr = 0u;
     s.format = 0xff;
     assert(arm32_select_mmu_root(&s, 0, &r) == -1);
     assert(arm32_select_mmu_root(&s, 0, 0) == -1);
