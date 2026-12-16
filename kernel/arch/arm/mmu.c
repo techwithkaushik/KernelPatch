@@ -67,6 +67,8 @@ static int arm32_select_lpae_root(const struct arm32_mmu_state *state,
         raw = state->ttbr0;
         root->from_ttbr1 = 0u;
         root->va_base = 0u;
+        root->va_start = 0u;
+        root->va_end = 1ull << 32;
     } else {
         if (t0 != 0u)
             low_end = 1ull << (32u - t0);
@@ -80,21 +82,29 @@ static int arm32_select_lpae_root(const struct arm32_mmu_state *state,
             raw = state->ttbr0;
             root->from_ttbr1 = 0u;
             root->va_base = 0u;
+            root->va_start = 0u;
+            root->va_end = low_end;
         } else if (t1 != 0u && (uint64_t)va >= high_start) {
             txsz = t1;
             raw = state->ttbr1;
             root->from_ttbr1 = 1u;
             root->va_base = (uint32_t)high_start;
+            root->va_start = high_start;
+            root->va_end = 1ull << 32;
         } else if (t0 == 0u && t1 != 0u) {
             txsz = 0u;
             raw = state->ttbr0;
             root->from_ttbr1 = 0u;
             root->va_base = 0u;
+            root->va_start = 0u;
+            root->va_end = high_start;
         } else if (t0 != 0u && t1 == 0u) {
             txsz = 0u;
             raw = state->ttbr1;
             root->from_ttbr1 = 1u;
             root->va_base = 0u;
+            root->va_start = low_end;
+            root->va_end = 1ull << 32;
         } else {
             return -2;
         }
@@ -146,5 +156,8 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
     }
     root->format = ARM32_TRANSLATION_SHORT_DESC;
     root->from_ttbr1 = use_ttbr1;
+    root->va_start = use_ttbr1 ? (state->n ? (1ull << (32u - state->n)) : 0u) : 0u;
+    root->va_end = use_ttbr1 ? (1ull << 32) :
+                   (state->n ? (1ull << (32u - state->n)) : (1ull << 32));
     return 0;
 }
