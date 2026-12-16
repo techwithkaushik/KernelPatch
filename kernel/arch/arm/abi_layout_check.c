@@ -62,7 +62,7 @@ KP_ABI_ASSERT(offsetof(setup_preset_t, btf_offset) == 296,
               "setup BTF offset");
 KP_ABI_ASSERT(offsetof(setup_preset_t, btf_size) == 304,
               "setup BTF size offset");
-KP_ABI_ASSERT(offsetof(setup_preset_t, patch_config) == 368,
+KP_ABI_ASSERT(offsetof(setup_preset_t, patch_config) == 328,
               "setup patch_config offset");
 
 /* start_preset_t offsets consumed by the relocated ARM32 start stage. */
@@ -82,15 +82,15 @@ KP_ABI_ASSERT(offsetof(start_preset_t, kernel_pa) == 104,
               "start kernel_pa offset");
 KP_ABI_ASSERT(offsetof(start_preset_t, map_offset) == 112,
               "start map_offset offset");
-KP_ABI_ASSERT(offsetof(start_preset_t, map_backup_len) == 160,
+KP_ABI_ASSERT(offsetof(start_preset_t, map_backup_len) == 168,
               "start map_backup_len offset");
-KP_ABI_ASSERT(offsetof(start_preset_t, map_backup) == 168,
+KP_ABI_ASSERT(offsetof(start_preset_t, map_backup) == 176,
               "start map_backup offset");
-KP_ABI_ASSERT(offsetof(start_preset_t, superkey) == 4264,
+KP_ABI_ASSERT(offsetof(start_preset_t, superkey) == 4272,
               "start superkey offset");
-KP_ABI_ASSERT(offsetof(start_preset_t, root_superkey) == 4328,
+KP_ABI_ASSERT(offsetof(start_preset_t, root_superkey) == 4336,
               "start root superkey offset");
-KP_ABI_ASSERT(offsetof(start_preset_t, patch_config) == 4360,
+KP_ABI_ASSERT(offsetof(start_preset_t, patch_config) == 4368,
               "start patch_config offset");
 
 /* map_data_t offsets consumed by map-stage code. */
