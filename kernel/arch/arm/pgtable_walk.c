@@ -17,6 +17,27 @@ enum {
     ARM32_PGTABLE_UNSUPPORTED = -3,
 };
 
+static int arm32_resolve_child(arm32_phys_to_virt_fn resolve,
+                               uint64_t pa, uint32_t size,
+                               uint32_t alignment, void *opaque,
+                               uintptr_t *child_va)
+{
+    uintptr_t va;
+
+    if (!resolve || !child_va || size == 0u || alignment == 0u ||
+        (alignment & (alignment - 1u)) != 0u)
+        return ARM32_PGTABLE_INVALID;
+
+    va = 0;
+    if (resolve(pa, size, alignment, &va, opaque) != 0 || va == 0u ||
+        (va & ((uintptr_t)alignment - 1u)) != 0u ||
+        va > (~(uintptr_t)0) - (uintptr_t)size)
+        return ARM32_PGTABLE_INVALID;
+
+    *child_va = va;
+    return ARM32_PGTABLE_OK;
+}
+
 static inline uint64_t arm32_short_supersection_pa(uint32_t desc)
 {
     /* ARMv7 supersection extension bits [23:20] encode PA[39:36]. */
@@ -58,8 +79,10 @@ static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
     if (type1 != ARM32_SD_L1_COARSE)
         return ARM32_PGTABLE_UNMAPPED;
 
-    uintptr_t l2_va = phys_to_virt(d1 & ARM32_SD_L1_COARSE_ADDR_MASK, opaque);
-    if (!l2_va)
+    uintptr_t l2_va;
+    if (arm32_resolve_child(phys_to_virt,
+            d1 & ARM32_SD_L1_COARSE_ADDR_MASK, 1024u, 1024u,
+            opaque, &l2_va) != ARM32_PGTABLE_OK)
         return ARM32_PGTABLE_INVALID;
 
     const volatile uint32_t *l2 = (const volatile uint32_t *)l2_va;
@@ -106,6 +129,16 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
 
     if (root->table_size != root->alignment)
         return ARM32_PGTABLE_INVALID;
+    if (root->from_ttbr1) {
+        if (root->txsz != 0u &&
+            (va >> (32u - root->txsz)) == 0u)
+            return ARM32_PGTABLE_INVALID;
+        if (root->table_size != 16384u)
+            return ARM32_PGTABLE_INVALID;
+    } else if (root->txsz != 0u &&
+               (va >> (32u - root->txsz)) != 0u) {
+        return ARM32_PGTABLE_INVALID;
+    }
 
     return arm32_short_desc_translate_entries(root_va, va,
                                               root->table_size / 4u,
@@ -160,10 +193,14 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
         }
         if (!arm32_lpae_desc_is_table(desc, 1u))
             return ARM32_PGTABLE_UNSUPPORTED;
-        table = (const volatile uint64_t *)phys_to_virt(
-            arm32_lpae_table_pa(desc), opaque);
-        if (!table)
-            return ARM32_PGTABLE_INVALID;
+        {
+            uintptr_t child_va;
+            if (arm32_resolve_child(phys_to_virt,
+                    arm32_lpae_table_pa(desc), ARM32_PAGE_SIZE,
+                    ARM32_PAGE_SIZE, opaque, &child_va) != ARM32_PGTABLE_OK)
+                return ARM32_PGTABLE_INVALID;
+            table = (const volatile uint64_t *)child_va;
+        }
         level = 2u;
     }
 
@@ -183,10 +220,14 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
         }
         if (!arm32_lpae_desc_is_table(desc, 2u))
             return ARM32_PGTABLE_UNSUPPORTED;
-        table = (const volatile uint64_t *)phys_to_virt(
-            arm32_lpae_table_pa(desc), opaque);
-        if (!table)
-            return ARM32_PGTABLE_INVALID;
+        {
+            uintptr_t child_va;
+            if (arm32_resolve_child(phys_to_virt,
+                    arm32_lpae_table_pa(desc), ARM32_PAGE_SIZE,
+                    ARM32_PAGE_SIZE, opaque, &child_va) != ARM32_PGTABLE_OK)
+                return ARM32_PGTABLE_INVALID;
+            table = (const volatile uint64_t *)child_va;
+        }
     }
 
     desc = table[arm32_lpae_l3_index(va)];
