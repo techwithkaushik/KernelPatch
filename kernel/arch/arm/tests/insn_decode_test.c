@@ -8,6 +8,8 @@ int main(void)
     const uint8_t a32_b[] = {0x01,0x00,0x00,0xea};
     const uint8_t a32_bl[] = {0xfe,0xff,0xff,0xeb};
     const uint8_t a32_blx[] = {0x00,0x00,0x00,0xfa};
+    const uint8_t a32_adr[] = {0x04,0x00,0x8f,0xe2}; /* add r0, pc, #4 */
+    const uint8_t a32_pc_reg[] = {0x01,0x00,0x8f,0xe0}; /* add r0, pc, r1 */
     const uint8_t t16_b[] = {0x01,0xe0};
     const uint8_t t16_beq[] = {0x01,0xd0};
     const uint8_t t16_ldr[] = {0x00,0x48};
@@ -27,6 +29,10 @@ int main(void)
     assert(d.length == 4 && d.kind == ARM32_BRANCH_B && d.target == 0x100c);
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_bl, &d) == ARM32_INSN_OK);
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_blx, &d) ==
+           ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
+    assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_adr, &d) ==
+           ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
+    assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, a32_pc_reg, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
     assert(arm32_decode_branch(0x2000, ARM32_INSN_THUMB, t16_b, &d) == ARM32_INSN_OK);
     assert(d.length == 2 && d.target == 0x2007);
