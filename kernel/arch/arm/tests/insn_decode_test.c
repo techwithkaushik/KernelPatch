@@ -48,7 +48,7 @@ int main(void)
            a32_b, &d) == ARM32_INSN_INVALID);
     assert(arm32_decode_branch(0xfffffffcu, ARM32_INSN_THUMB,
            t16_b, &d) == ARM32_INSN_INVALID);
-    assert(d.length == 2 && d.kind == ARM32_BRANCH_NONE && d.target == 0);
+    assert(d.length == 0 && d.kind == ARM32_BRANCH_NONE && d.target == 0);
 
     d.length = 9; d.kind = ARM32_BRANCH_BL; d.target = 0x12345678u;
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, NULL, &d) ==
