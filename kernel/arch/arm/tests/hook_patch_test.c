@@ -17,6 +17,21 @@ int main(void)
 
     assert(arm32_make_entry_patch(0x2000, 0x90001001u, ARM32_INSN_THUMB,
            patch, sizeof(patch), &length) == ARM32_INSN_OK);
+
+    /* Reject a state-mismatched target before touching the output buffer. */
+    {
+        unsigned int i;
+        for (i = 0; i < sizeof(patch); i++) patch[i] = 0x5a;
+        length = 0xfeedu;
+        assert(arm32_make_entry_patch(0x1000, 0x80000001u, ARM32_INSN_ARM,
+               patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
+        assert(length == 0);
+        for (i = 0; i < sizeof(patch); i++) assert(patch[i] == 0x5a);
+        assert(arm32_make_entry_patch(0x2000, 0x90001000u, ARM32_INSN_THUMB,
+               patch, sizeof(patch), &length) == ARM32_INSN_INVALID);
+        assert(length == 0);
+        for (i = 0; i < sizeof(patch); i++) assert(patch[i] == 0x5a);
+    }
     assert(length == 8);
     assert(patch[0] == 0xdf && patch[1] == 0xf8 &&
            patch[2] == 0x00 && patch[3] == 0xf0);
