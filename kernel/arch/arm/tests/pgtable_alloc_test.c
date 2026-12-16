@@ -85,7 +85,7 @@ static void test_zero_failure_rolls_back(void)
     assert(arm32_alloc_table_page(fixture_alloc, fixture_zero, fixture_release,
                                   &f, &page) == -1);
     assert(f.release_calls == 1u);
-    assert(page.pa == 0xdeadbeefull && page.va == (void *)(uintptr_t)1u);
+    assert(page.pa == 0u && page.va == NULL && page.size == 0u);
 }
 
 static void test_invalid_allocator_results_roll_back(void)
@@ -117,9 +117,13 @@ static void test_callback_errors_and_arguments(void)
     arm32_table_page_t page = { 0 };
     fixture_init(&f);
     f.alloc_error = 1;
+    page.pa = 0xdeadbeefull;
+    page.va = (void *)(uintptr_t)1u;
+    page.size = 7u;
     assert(arm32_alloc_table_page(fixture_alloc, fixture_zero, fixture_release,
                                   &f, &page) == -1);
     assert(f.release_calls == 0u && f.zero_calls == 0u);
+    assert(page.pa == 0u && page.va == NULL && page.size == 0u);
 
     fixture_init(&f);
     assert(arm32_alloc_table_page(NULL, fixture_zero, fixture_release,
