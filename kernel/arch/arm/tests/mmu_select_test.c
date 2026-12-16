@@ -162,7 +162,8 @@ static void test_reject_unsupported_or_invalid_state(void)
     };
     struct arm32_mmu_root r = {0};
 
-    s.ttbcr = (1u << 31) | 8u;
+    /* LPAE TTBCR bits[6:3] are RES0; reject a reserved encoding. */
+    s.ttbcr = (1u << 31) | (1u << 3);
     assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == -1);
 
     s.format = ARM32_TRANSLATION_SHORT_DESC;
