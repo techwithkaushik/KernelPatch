@@ -43,6 +43,13 @@ int main(void)
     assert(arm32_decode_branch(0x4000, ARM32_INSN_THUMB, tbl, &d) ==
            ARM32_INSN_PC_RELATIVE_UNSUPPORTED);
 
+    /* A branch whose architectural PC/target wraps 32-bit VA space is invalid. */
+    assert(arm32_decode_branch(0xfffffff8u, ARM32_INSN_ARM,
+           a32_b, &d) == ARM32_INSN_INVALID);
+    assert(arm32_decode_branch(0xfffffffcu, ARM32_INSN_THUMB,
+           t16_b, &d) == ARM32_INSN_INVALID);
+    assert(d.length == 2 && d.kind == ARM32_BRANCH_NONE && d.target == 0);
+
     d.length = 9; d.kind = ARM32_BRANCH_BL; d.target = 0x12345678u;
     assert(arm32_decode_branch(0x1000, ARM32_INSN_ARM, NULL, &d) ==
            ARM32_INSN_INVALID);
