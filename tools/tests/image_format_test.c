@@ -27,6 +27,8 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     assert(get_arm32_zimage_info(NULL, image, sizeof(image)) == -1);
 
+    /* The first entry words are not the decompressor branch. */
+    put_le32(image, 0xe1a00000u); /* mov r0, r0 */
     /* A32 B +20 from PC=image+0x28 reaches code at 0x3c. */
     put_le32(image + 0x20, 0xea000005u);
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
