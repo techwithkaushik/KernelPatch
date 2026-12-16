@@ -121,9 +121,14 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
 
     if (!state || !root)
         return -1;
-    if (state->format == ARM32_TRANSLATION_LPAE)
+    if (state->format == ARM32_TRANSLATION_LPAE) {
+        if ((state->ttbcr & ARM32_TTBCR_EAE) == 0u)
+            return -1;
         return arm32_select_lpae_root(state, va, root);
-    if (state->format != ARM32_TRANSLATION_SHORT_DESC || state->n > 7u)
+    }
+    if (state->format != ARM32_TRANSLATION_SHORT_DESC ||
+        (state->ttbcr & ARM32_TTBCR_EAE) != 0u ||
+        state->n > 7u || state->n != (state->ttbcr & 7u))
         return -1;
 
     use_ttbr1 = state->n != 0u &&
