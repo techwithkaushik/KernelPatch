@@ -57,7 +57,7 @@ __kp_arm32_clean_dcache_area:
     cmp     r1, #0
     bxeq    lr
     adds    r1, r0, r1                  /* exclusive end */
-    bcs     8f                          /* reject pointer + length wrap */
+    bcs     .Lclean_area_overflow       /* reject pointer + length wrap */
     mrc     p15, 0, r2, c0, c0, 1      /* CTR */
     ubfx    r2, r2, #16, #4            /* DminLine */
     mov     r3, #4
@@ -68,10 +68,13 @@ __kp_arm32_clean_dcache_area:
     cmp     r0, r1
     bhs     2f
     mcr     p15, 0, r0, c7, c10, 1     /* DCCMVAU: clean to PoU */
-    add     r0, r0, r2
+    adds    r0, r0, r2
+    bcs     2f
     b       1b
 2:
     dsb     ish
+    bx      lr
+.Lclean_area_overflow:
     bx      lr
 .size __kp_arm32_clean_dcache_area, .-__kp_arm32_clean_dcache_area
 
@@ -92,7 +95,8 @@ __flush_dcache_area:
     cmp     r0, r1
     bhs     4f
     mcr     p15, 0, r0, c7, c14, 1     /* DCCIMVAC: clean+invalidate to PoC */
-    add     r0, r0, r2
+    adds    r0, r0, r2
+    bcs     4f
     b       3b
 4:
     dsb     ish
@@ -126,7 +130,8 @@ flush_icache_range:
     cmp     r0, r4
     bhs     2f
     mcr     p15, 0, r0, c7, c10, 1     /* DCCMVAU: clean to PoU */
-    add     r0, r0, r2
+    adds    r0, r0, r2
+    bcs     2f
     b       1b
 2:
     dsb     ish
