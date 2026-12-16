@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """CLI regression tests for fail-closed ARM kernel architecture detection."""
+import gzip
 import pathlib
 import subprocess
 import sys
@@ -34,6 +35,20 @@ def main() -> None:
 
         (root / "truncated-arm64").write_bytes(arm64[:0x3b])
         run(tool, root / "truncated-arm64", "unknown", 2)
+
+        # Realistic Android boot images commonly store the kernel as gzip.
+        (root / "arm64-gzip").write_bytes(gzip.compress(bytes(arm64)))
+        run(tool, root / "arm64-gzip", "arm64")
+        (root / "arm32-gzip").write_bytes(gzip.compress(bytes(arm32)))
+        run(tool, root / "arm32-gzip", "arm32")
+
+        compressed = gzip.compress(bytes(arm64))
+        (root / "truncated-gzip").write_bytes(compressed[:-5])
+        run(tool, root / "truncated-gzip", "unknown", 2)
+        (root / "corrupt-gzip").write_bytes(compressed[:-8] + b"BADCRC!!")
+        run(tool, root / "corrupt-gzip", "unknown", 2)
+        (root / "unknown-gzip").write_bytes(gzip.compress(b"not a Linux ARM kernel"))
+        run(tool, root / "unknown-gzip", "unknown", 2)
 
 
 if __name__ == "__main__":
