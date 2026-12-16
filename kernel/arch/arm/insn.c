@@ -23,14 +23,16 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
 {
     uint32_t insn;
 
-    if (!bytes || !info || (isa != ARM32_INSN_ARM && isa != ARM32_INSN_THUMB))
+    if (!info)
         return ARM32_INSN_INVALID;
-
     info->length = 0;
     info->kind = ARM32_BRANCH_NONE;
     info->instruction_set = (uint8_t)isa;
     info->condition = 0xe;
     info->target = 0;
+
+    if (!bytes || (isa != ARM32_INSN_ARM && isa != ARM32_INSN_THUMB))
+        return ARM32_INSN_INVALID;
 
     if (isa == ARM32_INSN_ARM) {
         if (address & 3u)
