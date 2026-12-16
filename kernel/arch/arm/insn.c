@@ -99,6 +99,21 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
         uint16_t first = read_le16(bytes);
         info->length = 2;
 
+        /*
+         * CBZ/CBNZ and high-register operations using PC are PC-relative.
+         * They are not branch forms handled by this relocator, so fail closed
+         * rather than copying an instruction whose meaning changes in a
+         * trampoline.
+         */
+        if ((first & 0xf500u) == 0xb100u)
+            return ARM32_INSN_PC_RELATIVE_UNSUPPORTED;
+        if ((first & 0xfc00u) == 0x4400u) {
+            unsigned int rm = (first >> 3) & 0xfu;
+            unsigned int rd = (first & 7u) | ((first >> 4) & 8u);
+            if (rm == 15u || rd == 15u)
+                return ARM32_INSN_PC_RELATIVE_UNSUPPORTED;
+        }
+
         /* Thumb-1 conditional B: 1101 cond imm8 (cond 0..13). */
         if ((first & 0xf000u) == 0xd000u) {
             unsigned int cond = (first >> 8) & 0xfu;
