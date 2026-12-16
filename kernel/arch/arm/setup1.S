@@ -31,13 +31,15 @@ memcpy8:
 .global rmemcpy32
 .type rmemcpy32, %function
 rmemcpy32:
-    subs    r2, r2, #4
-    bmi     4f
+    cmp     r2, #0
+    ble     4f
+    add     r0, r0, r2
+    add     r1, r1, r2
 3:
-    ldr     r3, [r1, r2]
-    str     r3, [r0, r2]
-    subs    r2, r2, #4
-    bpl     3b
+    ldrb    r3, [r1, #-1]!
+    strb    r3, [r0, #-1]!
+    subs    r2, r2, #1
+    bne     3b
 4:
     bx      lr
 .size rmemcpy32, .-rmemcpy32
