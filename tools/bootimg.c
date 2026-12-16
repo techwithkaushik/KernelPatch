@@ -106,6 +106,9 @@ static int find_dtb_offset(const uint8_t *buf, unsigned int sz) {
         if (curr == NULL) return -1;
 
         size_t remaining = (size_t)(end - curr);
+        if (remaining < sizeof(struct fdt_header))
+            return -1;
+
         struct fdt_header fdt_hdr;
         /* Boot images may place the DTB at an unaligned byte offset. */
         memcpy(&fdt_hdr, curr, sizeof(fdt_hdr));
