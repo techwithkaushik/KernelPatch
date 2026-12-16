@@ -136,7 +136,12 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
     if (!state || !root)
         return -1;
     if (state->format == ARM32_TRANSLATION_LPAE) {
-        if ((state->ttbcr & ARM32_TTBCR_EAE) == 0u)
+        /*
+         * In the ARMv7 LPAE TTBCR format bits[6:3] are RES0.
+         * Do not interpret reserved encodings as a valid table regime.
+         */
+        if ((state->ttbcr & (0x0fu << 3)) != 0u ||
+            (state->ttbcr & ARM32_TTBCR_EAE) == 0u)
             return -1;
         return arm32_select_lpae_root(state, va, root);
     }
