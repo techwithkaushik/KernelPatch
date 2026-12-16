@@ -321,24 +321,32 @@ int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
                                    kp_arm32_start_copy_plan_t *plan)
 {
     uint64_t image_size, copy_size, destination, destination_end, source_end;
+    uint64_t kernel_end, image_end;
 
     if (plan) {
         plan->source_offset = 0;
         plan->destination_pa = 0;
         plan->copy_size = 0;
     }
-    if (!setup || !plan || setup->start_offset < 0 || setup->extra_size < 0)
+    if (!setup || !plan || setup->kernel_size <= 0 ||
+        setup->start_offset < 0 || setup->extra_size < 0)
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset, link_base,
                                   &image_size) ||
         kp_arm32_start_copy_size(image_size, (uint64_t)setup->extra_size,
                                  &copy_size) ||
+        kp_arm32_u64_add(kernel_pa, (uint64_t)setup->kernel_size,
+                         &kernel_end) ||
+        kp_arm32_u64_add((uint64_t)setup->start_offset, copy_size,
+                         &image_end) ||
+        image_end > (uint64_t)setup->kernel_size ||
         kp_arm32_u64_add(kernel_pa, (uint64_t)setup->start_offset,
                          &destination) ||
         kp_arm32_u64_add(destination, copy_size, &destination_end) ||
         kp_arm32_u64_add(kp_start_offset, copy_size, &source_end))
         return -1;
 
+    (void)kernel_end;
     (void)destination_end;
     (void)source_end;
     plan->source_offset = kp_start_offset;
