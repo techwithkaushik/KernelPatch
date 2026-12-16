@@ -610,10 +610,32 @@ int patch_update_img_buf(const char *kimg, int kimg_len, const char *kpimg_path,
     if (!superkey && !root_key) tools_loge_exit("empty superkey\n");
     if (!out_kimg || !out_kimg_len) tools_loge_exit("empty out kernel buffer\n");
     *out_kimg = NULL;
+    *out_kimg_len = 0;
+    if (!kimg || kimg_len <= 0) {
+        tools_loge("empty kernel image buffer\n");
+        return -1;
+    }
+
+    /*
+     * Keep the architecture boundary fail-closed. The ARM32 zImage parser
+     * validates both the legacy magic and its A32 entry branch; a magic-only
+     * match must never enter the ARM64 Image parser or mutate the input.
+     */
+    if (is_arm32_zimage(kimg, kimg_len)) {
+        arm32_zimage_info_t arm32_info;
+        if (get_arm32_zimage_info(&arm32_info, kimg, kimg_len) != 0) {
+            tools_loge("invalid ARM32 zImage header or entry branch\n");
+            return -1;
+        }
+        tools_loge("valid ARM32 zImage detected (linked range 0x%08x-0x%08x, entry +0x%x); ARM32 patching is not integrated yet\n",
+                   arm32_info.start_address, arm32_info.end_address,
+                   arm32_info.entry_offset);
+        return -1;
+    }
 
     /*
      * The shared image patching path below currently understands ARM64 Image
-     * headers and AArch64 entry instructions only.  Do not let a future ARM32
+     * headers and AArch64 entry instructions only. Do not let an ARM32
      * payload silently fall through this path and be treated as ARM64.
      */
     char *kpimg_probe = NULL;
