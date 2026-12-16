@@ -2178,23 +2178,42 @@ int patch_bootimg(const char *bootimg_path, const char *kpimg_path, const char *
 }
 
 int cacluate_sha1(const char *file) {
+    if (!file) {
+        errno = EINVAL;
+        return -1;
+    }
+
     FILE *fp = fopen(file, "rb");
     if (!fp) {
         return -1;
     }
+
     SHA1_CTX ctx;
     sha1_init(&ctx);
 
-    uint8_t *buffer = malloc(409600);
-    size_t bytesRead;
-    while ((bytesRead = fread(buffer, 1, sizeof(buffer), fp)) > 0) {
-        sha1_update(&ctx, buffer, bytesRead);
+    enum { SHA1_READ_BUFFER_SIZE = 409600 };
+    uint8_t *buffer = malloc(SHA1_READ_BUFFER_SIZE);
+    if (!buffer) {
+        fclose(fp);
+        errno = ENOMEM;
+        return -1;
     }
-    fclose(fp);
+
+    size_t bytes_read;
+    while ((bytes_read = fread(buffer, 1, SHA1_READ_BUFFER_SIZE, fp)) > 0) {
+        sha1_update(&ctx, buffer, bytes_read);
+    }
+
+    int read_failed = ferror(fp);
+    int close_failed = fclose(fp) != 0;
+    free(buffer);
+    if (read_failed || close_failed) {
+        return -1;
+    }
+
     uint8_t hash[SHA1_BLOCK_SIZE];
     sha1_final(&ctx, hash);
-    free(buffer);
-    for (int i = 0; i < 20; i++) { 
+    for (int i = 0; i < 20; i++) {
         printf("%02x", hash[i]);
     }
     return 0;
