@@ -510,76 +510,130 @@ int compress_lz4_le(
 //     return 0;
 // }
 
-int decompress_xz(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize) {
+static int decompress_xz_stream(const uint8_t *src, size_t src_size,
+                                uint8_t **dst_out, uint32_t *dst_size_out)
+{
+    if (!src || !dst_out || !dst_size_out || src_size == 0 ||
+        src_size > (size_t)INT32_MAX)
+        return -1;
+    *dst_out = NULL;
+    *dst_size_out = 0;
 
     xz_crc32_init();
 
-
-    struct xz_dec *s = xz_dec_init(XZ_SINGLE, 0);
-    if (s == NULL) return -1;
-
-
-    uint32_t dstCapacity = 128 * 1024 * 1024;
-    *dst = (uint8_t *)malloc(dstCapacity);
-    if (!*dst) {
-        xz_dec_end(s);
+    /* Bound the LZMA2 history allocation independently from total output. */
+    const uint32_t max_dictionary = 64U * 1024U * 1024U;
+    struct xz_dec *decoder = xz_dec_init(XZ_DYNALLOC, max_dictionary);
+    if (!decoder) {
+        tools_loge("Cannot initialize bounded XZ decoder\n");
         return -1;
     }
 
-    struct xz_buf b;
-    b.in = src;
-    b.in_pos = 0;
-    b.in_size = srcSize;
-    b.out = *dst;
-    b.out_pos = 0;
-    b.out_size = dstCapacity;
-    enum xz_ret ret = xz_dec_run(s, &b);
-
-    if (ret != XZ_STREAM_END) {
-        tools_loge("XZ Decompression failed: %d\n", ret);
-        free(*dst);
-        xz_dec_end(s);
+    const size_t chunk_size = 64U * 1024U;
+    uint8_t *chunk = malloc(chunk_size);
+    size_t capacity = chunk_size;
+    uint8_t *output = malloc(capacity);
+    if (!chunk || !output) {
+        free(chunk);
+        free(output);
+        xz_dec_end(decoder);
         return -1;
     }
 
-    *dstSize = (uint32_t)b.out_pos;
-    xz_dec_end(s);
+    struct xz_buf buffer = {
+        .in = src,
+        .in_pos = 0,
+        .in_size = src_size,
+        .out = chunk,
+        .out_pos = 0,
+        .out_size = chunk_size
+    };
+
+    size_t output_size = 0;
+    enum xz_ret ret = XZ_OK;
+    int failed = 0;
+    while (ret != XZ_STREAM_END) {
+        size_t old_in_pos = buffer.in_pos;
+        buffer.out = chunk;
+        buffer.out_pos = 0;
+        buffer.out_size = chunk_size;
+
+        ret = xz_dec_run(decoder, &buffer);
+        size_t produced = buffer.out_pos;
+
+        if (produced > (size_t)INT32_MAX - output_size) {
+            tools_loge("XZ output exceeds the supported 32-bit kernel buffer size\n");
+            failed = 1;
+            break;
+        }
+
+        size_t required = output_size + produced;
+        if (required > capacity) {
+            size_t new_capacity = capacity;
+            while (new_capacity < required) {
+                if (new_capacity > (size_t)INT32_MAX / 2) {
+                    new_capacity = (size_t)INT32_MAX;
+                    break;
+                }
+                new_capacity *= 2;
+            }
+            if (new_capacity < required) {
+                failed = 1;
+                break;
+            }
+            uint8_t *tmp = realloc(output, new_capacity);
+            if (!tmp) {
+                failed = 1;
+                break;
+            }
+            output = tmp;
+            capacity = new_capacity;
+        }
+
+        if (produced) {
+            memcpy(output + output_size, chunk, produced);
+            output_size = required;
+        }
+
+        if (ret == XZ_UNSUPPORTED_CHECK) {
+            tools_loge("XZ stream uses an unsupported integrity check; continuing without verification\n");
+            ret = XZ_OK;
+        } else if (ret != XZ_OK && ret != XZ_STREAM_END) {
+            tools_loge("XZ decompression failed: %d\n", ret);
+            failed = 1;
+            break;
+        }
+
+        if (ret != XZ_STREAM_END && old_in_pos == buffer.in_pos && produced == 0) {
+            tools_loge("Truncated or stalled XZ stream\n");
+            failed = 1;
+            break;
+        }
+    }
+
+    free(chunk);
+    xz_dec_end(decoder);
+    if (failed || ret != XZ_STREAM_END) {
+        free(output);
+        return -1;
+    }
+
+    *dst_out = output;
+    *dst_size_out = (uint32_t)output_size;
     return 0;
 }
 
-int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize) {
-    xz_crc32_init();
+int decompress_xz(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize)
+{
+    return decompress_xz_stream(src, srcSize, dst, dstSize);
+}
 
-    struct xz_dec *s = xz_dec_init(XZ_SINGLE, 0);
-    if (!s) return -1;
-
-    uint32_t dstCapacity = 128 * 1024 * 1024; 
-    *dst = (uint8_t *)malloc(dstCapacity);
-    if (!*dst) {
-        xz_dec_end(s);
-        return -1;
-    }
-
-    struct xz_buf b;
-    b.in = src;
-    b.in_pos = 0;
-    b.in_size = srcSize;
-    b.out = *dst;
-    b.out_pos = 0;
-    b.out_size = dstCapacity;
-
-    enum xz_ret ret = xz_dec_run(s, &b);
-
-    if (ret != XZ_STREAM_END) {
-        tools_loge("Your xz-embedded version only supports XZ container (Method 6).\n");
-        free(*dst);
-        xz_dec_end(s);
-        return -1;
-    }
-
-    *dstSize = (uint32_t)b.out_pos;
-    xz_dec_end(s);
-    return 0;
+int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize)
+{
+    int rc = decompress_xz_stream(src, srcSize, dst, dstSize);
+    if (rc != 0)
+        tools_loge("Legacy LZMA decompression failed (XZ-embedded format support)\n");
+    return rc;
 }
 
 int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, uint32_t *out_size, int *method_out)
