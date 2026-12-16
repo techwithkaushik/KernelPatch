@@ -433,6 +433,24 @@ static int handle_detect_arch(const char *path)
     return 2;
 }
 
+static int handle_detect_kpimg_arch(const char *path)
+{
+    char *image = NULL;
+    int image_len = 0;
+    read_file(path, &image, &image_len);
+    if (!image || image_len <= 0) {
+        tools_loge("cannot read KernelPatch image: %s\\n", path ? path : "(null)");
+        free(image);
+        return 1;
+    }
+    kernel_arch_t arch = detect_kpimg_arch(image, image_len);
+    free(image);
+    if (arch == KERNEL_ARCH_ARM32) { puts("arm32"); return 0; }
+    if (arch == KERNEL_ARCH_ARM64) { puts("arm64"); return 0; }
+    puts("unknown");
+    return 2;
+}
+
 int main(int argc, char *argv[])
 {
     version = (MAJOR << 16) + (MINOR << 8) + PATCH;
