@@ -163,7 +163,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     uint64_t map_backup_available)
 {
     uint64_t backup_size, start_image_size, start_copy_size, runtime_size;
-    uint64_t kp_end_image_offset;
+    uint64_t kp_end_image_offset, map_backup_end, paging_init_end;
 
     /*
      * Treat start/map as output structures. Clear whichever outputs are
@@ -190,12 +190,27 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         setup->kconfig_offset < 0 || setup->kconfig_size < 0 ||
         setup->btf_offset < 0 || setup->btf_size < 0)
         return -1;
-    if (kp_arm32_map_backup_size(0, map_size,
+    /*
+     * The map backup is copied from kernel_pa + map_offset, and paging_init
+     * is patched in-place at its four-byte instruction. Validate both
+     * kernel-relative ranges before any metadata or backup bytes are copied.
+     * map_offset follows the shared MAP_ALIGN contract.
+     */
+    if (setup->kernel_size == 0 ||
+        ((uint64_t)setup->map_offset & (MAP_ALIGN - 1u)) != 0u ||
+        ((uint64_t)setup->paging_init_offset & 3u) != 0u ||
+        kp_arm32_map_backup_size(0, map_size,
                                  (uint64_t)setup->map_max_size,
                                  &backup_size) ||
         backup_size > MAP_MAX_SIZE ||
         backup_size > map_backup_available ||
-        backup_size > ((uint64_t)~(uint64_t)0 >> 1))
+        backup_size > ((uint64_t)~(uint64_t)0 >> 1) ||
+        kp_arm32_u64_add((uint64_t)setup->map_offset, backup_size,
+                         &map_backup_end) ||
+        map_backup_end > (uint64_t)setup->kernel_size ||
+        kp_arm32_u64_add((uint64_t)setup->paging_init_offset, 4u,
+                         &paging_init_end) ||
+        paging_init_end > (uint64_t)setup->kernel_size)
         return -1;
     if (kp_arm32_start_image_size(kpimg_size, kp_start_offset,
                                   link_base, &start_image_size) ||
