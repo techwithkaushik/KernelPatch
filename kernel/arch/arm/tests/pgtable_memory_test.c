@@ -57,6 +57,37 @@ static void test_reject_invalid_inputs(void)
     assert(va == (void *)(uintptr_t)0x1u);
 }
 
+static void test_entry_address(void)
+{
+    unsigned char table[4096] __attribute__((aligned(8)));
+    void *entry = NULL;
+
+    assert(arm32_table_entry_address(table, sizeof(table), 0u, 4u,
+                                     &entry) == 0);
+    assert(entry == (void *)&table[0]);
+    assert(arm32_table_entry_address(table, sizeof(table), 1023u, 4u,
+                                     &entry) == 0);
+    assert(entry == (void *)&table[4092]);
+    assert(arm32_table_entry_address(table, sizeof(table), 511u, 8u,
+                                     &entry) == 0);
+    assert(entry == (void *)&table[4088]);
+
+    assert(arm32_table_entry_address(table, sizeof(table), 1024u, 4u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(table, sizeof(table), 512u, 8u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(table, sizeof(table), 0u, 2u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(table, sizeof(table), 0u, 16u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(table, sizeof(table) - 1u, 0u, 8u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(NULL, sizeof(table), 0u, 4u,
+                                     &entry) == -1);
+    assert(arm32_table_entry_address(table, sizeof(table), 0u, 4u,
+                                     NULL) == -1);
+}
+
 static void test_null_mapping(void)
 {
     struct fixture f = { .expected_pa = 0x8000ull,
@@ -75,5 +106,6 @@ int main(void)
     test_valid_mapping();
     test_reject_invalid_inputs();
     test_null_mapping();
+    test_entry_address();
     return 0;
 }
