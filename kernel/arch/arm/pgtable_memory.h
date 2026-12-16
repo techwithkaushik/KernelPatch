@@ -26,7 +26,6 @@ int arm32_table_entry_address(void *table_va, uint32_t table_size,
                               uint32_t index, uint32_t entry_size,
                               void **entry_va);
 
-#endif
 
 /* Adapter context for the bounds-aware page-table walker callback. */
 struct arm32_table_resolver_context {
@@ -37,3 +36,5 @@ struct arm32_table_resolver_context {
 int arm32_table_resolve_for_walk(uint64_t pa, uint32_t size,
                                  uint32_t alignment, uintptr_t *va,
                                  void *opaque);
+
+#endif
