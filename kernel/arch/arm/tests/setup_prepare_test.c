@@ -125,6 +125,7 @@ int main(void)
         map.kernel_pa = 0xFFFFFFFFFFFFF000ULL;
         map.start_offset = 0;
         map.start_img_size = 0x1000;
+        map.start_size = 0x800;
         map.extra_size = 1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
     }
