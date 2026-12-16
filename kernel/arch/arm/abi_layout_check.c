@@ -5,9 +5,9 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include "../base/setup.h"
-#include "../base/start.h"
-#include "../../kernel/include/preset.h"
+#include "../../base/setup.h"
+#include "../../base/start.h"
+#include "../../include/preset.h"
 
 #define KP_ABI_ASSERT(expr, message) _Static_assert((expr), message)
 
