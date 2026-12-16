@@ -254,6 +254,30 @@ static void test_walk_outputs_clear_on_failure(void)
     assert(pa == 0u && leaf64 == 0u);
 }
 
+static void test_short_rejected_mapping_clears_outputs(void)
+{
+    uint64_t pa = 0xfeedfaceull;
+    uint32_t leaf = 0xfeedfaceu;
+    const uint32_t va = 0x01f45678u;
+    const struct arm32_mmu_root root = {
+        .table_size = 128u,
+        .alignment = 128u,
+        .va_start = 0u,
+        /* Deliberately malformed/truncated boundary inside the section. */
+        .va_end = 0x01f80000ull,
+        .format = ARM32_TRANSLATION_SHORT_DESC,
+        .start_level = 1u,
+        .txsz = 7u,
+    };
+
+    memset(short_l1, 0, sizeof(short_l1));
+    short_l1[arm32_sd_l1_index(va)] =
+        0x01f00000u | ARM32_SD_L1_SECTION;
+    assert(arm32_short_desc_translate_selected(&root,
+           (uintptr_t)short_l1, va, map_pa, 0, &pa, &leaf) == -1);
+    assert(pa == 0u && leaf == 0u);
+}
+
 static void test_lpae_walk(void)
 {
     uint64_t pa = 0, leaf = 0;
@@ -298,6 +322,7 @@ int main(void)
     test_short_truncated_ttbr0_root();
     test_short_coarse_pages();
     test_walk_outputs_clear_on_failure();
+    test_short_rejected_mapping_clears_outputs();
     test_lpae_walk();
     test_lpae_selected_truncated_root();
     test_lpae_split_boundary_blocks();
