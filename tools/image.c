@@ -15,6 +15,7 @@
 #define EFI_MAGIC_SIG "MZ"
 #define KERNEL_MAGIC "ARM\x64"
 
+#define ARM32_ZIMAGE_BRANCH_OFFSET 0x20
 #define ARM32_ZIMAGE_MAGIC_OFFSET 0x24
 
 int is_arm32_zimage(const char *img, int32_t imglen)
@@ -45,19 +46,19 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
 
     /* The ARM zImage header stores linker symbols at 0x28 and 0x2c. */
     /*
-     * A legacy ARM zImage begins with an A32 unconditional/conditional
-     * branch to its decompressor entry. The architectural PC seen by this
-     * instruction is image_base + 8. Refuse Thumb, BLX, and non-branch
-     * opcodes rather than treating a magic-only match as a valid image.
+     * The ARM zImage header contains eight 32-bit entry words. The branch
+     * that skips the 0x00..0x1f words is at 0x20; its architectural PC is
+     * image_base + 0x28. Refuse Thumb, BLX, and non-branch opcodes rather
+     * than treating a magic-only match as a valid image.
      */
-    uint32_t branch = read_le32_unaligned(img);
+    uint32_t branch = read_le32_unaligned(img + ARM32_ZIMAGE_BRANCH_OFFSET);
     uint32_t opcode = (branch >> 25) & 7u;
     uint32_t condition = branch >> 28;
     uint32_t imm24 = branch & 0x00ffffffu;
     int32_t signed_imm24 = (imm24 & 0x00800000u)
                                ? (int32_t)(imm24 | 0xff000000u)
                                : (int32_t)imm24;
-    int64_t target = 8 + ((int64_t)signed_imm24 * 4);
+    int64_t target = ARM32_ZIMAGE_BRANCH_OFFSET + 8 + ((int64_t)signed_imm24 * 4);
     uint32_t start = read_le32_unaligned(img + 0x28);
     uint32_t end = read_le32_unaligned(img + 0x2c);
 
@@ -70,7 +71,7 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
     if (opcode != 5u || condition != 0xeu || (branch & 0x01000000u) != 0 ||
         target < header_end || target >= imglen || (target & 3) != 0)
         return -1;
-    if (start == 0 || end <= start || (start & 3u))
+    if (end <= start || (start & 3u))
         return -1;
 
     info->start_address = start;
