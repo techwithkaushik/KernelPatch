@@ -64,6 +64,8 @@ KP_ABI_ASSERT(offsetof(setup_preset_t, btf_size) == 304,
               "setup BTF size offset");
 KP_ABI_ASSERT(offsetof(setup_preset_t, patch_config) == 328,
               "setup patch_config offset");
+KP_ABI_ASSERT(sizeof(setup_preset_t) == 1352,
+              "setup preset size changed");
 
 /* start_preset_t offsets consumed by the relocated ARM32 start stage. */
 KP_ABI_ASSERT(offsetof(start_preset_t, header) == 0,
@@ -92,6 +94,8 @@ KP_ABI_ASSERT(offsetof(start_preset_t, root_superkey) == 4336,
               "start root superkey offset");
 KP_ABI_ASSERT(offsetof(start_preset_t, patch_config) == 4368,
               "start patch_config offset");
+KP_ABI_ASSERT(sizeof(start_preset_t) == 4880,
+              "start preset size changed");
 
 /* map_data_t offsets consumed by map-stage code. */
 KP_ABI_ASSERT(offsetof(map_data_t, paging_init_backup) == 0,
@@ -116,6 +120,12 @@ KP_ABI_ASSERT(offsetof(map_data_t, paging_init_relo) == 64,
               "map paging_init_relo offset");
 KP_ABI_ASSERT(offsetof(map_data_t, map_symbol) == 72,
               "map map_symbol offset");
+KP_ABI_ASSERT(offsetof(map_data_t, va1_bits) == 128,
+              "map va1_bits offset");
+KP_ABI_ASSERT(offsetof(map_data_t, page_shift) == 136,
+              "map page_shift offset");
+KP_ABI_ASSERT(sizeof(map_data_t) == 160,
+              "map data size changed");
 
 #undef KP_ABI_ASSERT
 
