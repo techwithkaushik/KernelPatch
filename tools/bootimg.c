@@ -765,7 +765,10 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
         if (size < 4)
             goto not_lz4;
 
-        if (*(uint32_t *)p != LZ4_MAGIC)
+        /* Legacy LZ4 block magic is stored little-endian; avoid an
+         * unaligned uint32_t load on 32-bit ARM userspace. */
+        static const uint8_t lz4_legacy_magic[4] = { 0x02, 0x21, 0x4c, 0x18 };
+        if (memcmp(p, lz4_legacy_magic, sizeof(lz4_legacy_magic)) != 0)
             goto not_lz4;
 
         p += 4;
