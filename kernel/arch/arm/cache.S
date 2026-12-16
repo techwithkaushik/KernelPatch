@@ -84,7 +84,7 @@ __flush_dcache_area:
     cmp     r1, #0
     bxeq    lr
     adds    r1, r0, r1                  /* exclusive end */
-    bcs     10f                         /* reject pointer + length wrap */
+    bcs     .Lflush_dcache_overflow     /* reject pointer + length wrap */
     mrc     p15, 0, r2, c0, c0, 1      /* CTR */
     ubfx    r2, r2, #16, #4            /* DminLine */
     mov     r3, #4
@@ -101,7 +101,7 @@ __flush_dcache_area:
 4:
     dsb     ish
     bx      lr
-10:
+.Lflush_dcache_overflow:
     bx      lr
 .size __flush_dcache_area, .-__flush_dcache_area
 
