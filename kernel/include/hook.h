@@ -82,6 +82,14 @@ typedef struct
         (void *)__chain_va;                    \
     })
 
+#elif defined(CONFIG_ARM32)
+/*
+ * Do not silently compile the AArch64 hook ABI for AArch32. The ARM32
+ * instruction relocator exists, but the shared hook-chain layout, transit
+ * stubs, and text-patching engine are not integrated yet.
+ */
+#error "CONFIG_ARM32 hook ABI is not implemented; AArch64 hook code is unsafe on ARM32"
+
 #else /* ARM64 */
 
 #define TRAMPOLINE_MAX_NUM 6
