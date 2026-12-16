@@ -62,6 +62,9 @@ static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
                                               uint32_t *leaf_desc,
                                               uint32_t *mapping_shift)
 {
+    if (pa) *pa = 0;
+    if (leaf_desc) *leaf_desc = 0;
+    if (mapping_shift) *mapping_shift = 0;
     if (!root_va || !phys_to_virt || !pa ||
         root_entries == 0u || root_entries > 4096u ||
         (root_entries & (root_entries - 1u)) != 0u)
@@ -133,7 +136,9 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
                                         void *opaque, uint64_t *pa,
                                         uint32_t *leaf_desc)
 {
-    if (!root || root->format != ARM32_TRANSLATION_SHORT_DESC ||
+    if (pa) *pa = 0;
+    if (leaf_desc) *leaf_desc = 0;
+    if (!root || !pa || root->format != ARM32_TRANSLATION_SHORT_DESC ||
         root->start_level != 1u || root->table_size < 4u ||
         (root->table_size & 3u) != 0u || root->alignment == 0u ||
         (root->alignment & (root->alignment - 1u)) != 0u ||
@@ -184,12 +189,15 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     const volatile uint64_t *table;
     uint64_t desc;
 
+    if (pa) *pa = 0;
+    if (leaf_desc) *leaf_desc = 0;
     if (!root || !root_va || !phys_to_virt || !pa ||
         root->format != ARM32_TRANSLATION_LPAE ||
         root->va_start >= root->va_end ||
         (uint64_t)va < root->va_start || (uint64_t)va >= root->va_end ||
         (root->start_level != 1u && root->start_level != 2u) ||
-        root->table_size < 8u || (root->table_size & 7u) != 0u ||
+        root->table_size < 8u || root->table_size > 4096u ||
+        (root->table_size & 7u) != 0u ||
         root->table_size != root->alignment || root->txsz > 7u ||
         root->start_level != (root->txsz >= 2u ? 2u : 1u) ||
         root->alignment == 0u ||
