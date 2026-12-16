@@ -70,7 +70,9 @@ int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
 
 /*
  * Stage start metadata without casting a 64-bit physical address to a
- * 32-bit C pointer. map_backup_source must already be mapped by the caller.
+ * 32-bit C pointer. paging_init_instruction_source and map_backup_source
+ * must already be mapped by the caller. The former points to the original
+ * ARM instruction at setup->paging_init_offset and is staged for hook restore.
  */
 int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     const setup_preset_t *setup,
