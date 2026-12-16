@@ -38,7 +38,12 @@ install text patches, synchronize other CPUs, or maintain cache/TLB state. It
 is not yet connected to shared `hook()` / `hook_wrap()`.
 AAPCS32 transit stubs, function-pointer hooks, safe text patching, ARMv7
 bootstrap/linker integration, runtime page-table mapping, and KPM/tool ABI
-support remain outstanding. `setup1.S` currently provides only bounded byte
+support remain outstanding. In particular, `kernel/include/hook.h` currently
+rejects `CONFIG_ARM32`: its non-x86 branch describes the AArch64 x16 transit
+ABI and AArch64 instruction words. `base/hook.c` and `base/fphook.c` therefore
+must not be compiled for ARM32 until dedicated AAPCS32 chain layouts, transit
+stubs, instruction relocation integration, and text-patch synchronization
+exist. `setup1.S` currently provides only bounded byte
 copy primitives; it is included in the isolated backend compile check, not in
 the production payload entry path. CI smoke tests do not mean an ARM32 `kpimg` can
 be built or booted.
