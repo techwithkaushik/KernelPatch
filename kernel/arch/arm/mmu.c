@@ -12,6 +12,8 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
 
     if (!state)
         return -1;
+    /* A failed/unsupported register read must never leave stale MMU state. */
+    *state = (struct arm32_mmu_state){0};
 #if !defined(__arm__)
     (void)ttbcr; (void)sctlr; (void)dacr; (void)ttbr0; (void)ttbr1;
     return -1;
