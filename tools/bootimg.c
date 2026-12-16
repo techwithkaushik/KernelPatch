@@ -1706,6 +1706,17 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         min_content_end = new_vbmeta_offset + old_vbmeta_size;
     }
     uint64_t min_total_size = min_content_end + (uint64_t)tail_reserve + (uint64_t)footer_reserve;
+    if (min_total_size > (uint64_t)INT32_MAX - (uint64_t)(page_size - 1)) {
+        tools_loge("Repacked boot image exceeds the supported 32-bit file size\n");
+        if (compressed_buf) free(compressed_buf);
+        if (extracted_dtb) free(extracted_dtb);
+        if (rest_buf) free(rest_buf);
+        if (tail_buf) free(tail_buf);
+        free(orig_vbmeta);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -1;
+    }
     if (min_total_size > (uint64_t)total_size) {
         total_size = (long)ALIGN(min_total_size, (uint64_t)page_size);
         tools_logi("Tail no longer fits, growing image to %ld bytes\n", total_size);
@@ -1852,6 +1863,18 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
 
     if (sign_mat) {
         long current_pos = ftell(f_out);
+        if (current_pos < 0) {
+            tools_loge("Cannot determine output position before BootSignature padding\n");
+            fclose(f_out);
+            if (compressed_buf) free(compressed_buf);
+            if (extracted_dtb) free(extracted_dtb);
+            if (rest_buf) free(rest_buf);
+            if (tail_buf) free(tail_buf);
+            free(orig_vbmeta);
+            bootsign_free(sign_mat);
+            avbsign_free_key(avb_key);
+            return -4;
+        }
         if ((uint64_t)current_pos < signed_payload_end) {
             if (write_zero_bytes(f_out, (long)(signed_payload_end - (uint64_t)current_pos)) != 0) {
                 fclose(f_out);
@@ -1868,6 +1891,17 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     } else if (avb_key) {
         /* Pad payload cleanly up to new_vbmeta_offset before hashing & writing new AVB0 */
         long current_pos = ftell(f_out);
+        if (current_pos < 0) {
+            tools_loge("Cannot determine output position before AVB padding\n");
+            fclose(f_out);
+            if (compressed_buf) free(compressed_buf);
+            if (extracted_dtb) free(extracted_dtb);
+            if (rest_buf) free(rest_buf);
+            if (tail_buf) free(tail_buf);
+            free(orig_vbmeta);
+            avbsign_free_key(avb_key);
+            return -4;
+        }
         if ((uint64_t)current_pos > new_image_size) {
             tools_loge("Repacked payload (%ld) exceeds AVB image_size (%llu)\n",
                        current_pos, (unsigned long long)new_image_size);
@@ -1894,6 +1928,18 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     } else {
         long current_pos = ftell(f_out);
+        if (current_pos < 0) {
+            tools_loge("Cannot determine output position before tail padding\n");
+            fclose(f_out);
+            if (compressed_buf) free(compressed_buf);
+            if (extracted_dtb) free(extracted_dtb);
+            if (rest_buf) free(rest_buf);
+            if (tail_buf) free(tail_buf);
+            free(orig_vbmeta);
+            bootsign_free(sign_mat);
+            avbsign_free_key(avb_key);
+            return -4;
+        }
         long footer_pos = total_size - (long)footer_reserve;
         long tail_pos = footer_pos - (long)tail_reserve;
         if (current_pos <= tail_pos) {
