@@ -22,7 +22,7 @@ static int relocate_decoded_branch(uint32_t destination_address,
 {
     uint32_t target = branch_target & ~1u;
     uint32_t pc;
-    int32_t delta;
+    int64_t delta;
 
     if (!info || !output)
         return ARM32_INSN_INVALID;
@@ -32,9 +32,11 @@ static int relocate_decoded_branch(uint32_t destination_address,
     if (info->instruction_set == ARM32_INSN_ARM) {
         if ((destination_address & 3u) || info->length != 4)
             return ARM32_INSN_INVALID;
+        if (destination_address > UINT32_MAX - 8u)
+            return ARM32_INSN_INVALID;
         pc = destination_address + 8u;
-        delta = (int32_t)(target - pc);
-        if ((delta & 3) || delta < -33554432 || delta > 33554428)
+        delta = (int64_t)(uint64_t)target - (int64_t)(uint64_t)pc;
+        if ((delta & 3) || delta < -33554432LL || delta > 33554428LL)
             return ARM32_INSN_BRANCH_OUT_OF_RANGE;
         {
             uint32_t imm24 = ((uint32_t)(delta >> 2)) & 0x00ffffffu;
@@ -46,18 +48,20 @@ static int relocate_decoded_branch(uint32_t destination_address,
     } else if (info->instruction_set == ARM32_INSN_THUMB) {
         if ((destination_address & 1u) || info->length != 2)
             return ARM32_INSN_INVALID;
+        if (destination_address > UINT32_MAX - 4u)
+            return ARM32_INSN_INVALID;
         pc = destination_address + 4u;
-        delta = (int32_t)(target - pc);
+        delta = (int64_t)(uint64_t)target - (int64_t)(uint64_t)pc;
         if (delta & 1)
             return ARM32_INSN_BRANCH_OUT_OF_RANGE;
         if (info->kind == ARM32_BRANCH_CONDITIONAL) {
-            if (delta < -256 || delta > 254)
+            if (delta < -256LL || delta > 254LL)
                 return ARM32_INSN_BRANCH_OUT_OF_RANGE;
             write_le16(output, (uint16_t)(0xd000u |
                       ((uint16_t)info->condition << 8) |
                       (((uint32_t)(delta >> 1)) & 0xffu)));
         } else if (info->kind == ARM32_BRANCH_B) {
-            if (delta < -2048 || delta > 2046)
+            if (delta < -2048LL || delta > 2046LL)
                 return ARM32_INSN_BRANCH_OUT_OF_RANGE;
             write_le16(output, (uint16_t)(0xe000u |
                       (((uint32_t)(delta >> 1)) & 0x7ffu)));
