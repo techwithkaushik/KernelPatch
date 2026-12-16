@@ -61,8 +61,14 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
     uint32_t start = read_le32_unaligned(img + 0x28);
     uint32_t end = read_le32_unaligned(img + 0x2c);
 
-    if (opcode != 5u || condition == 0xfu || target < header_end ||
-        target >= imglen || (target & 3) != 0)
+    /*
+     * The decompressor entry must be an unconditional A32 B instruction.
+     * Conditional branches depend on CPSR flags that are not part of the
+     * bootloader hand-off contract; BL would also overwrite LR before the
+     * decompressor establishes its own call frame. Reject both encodings.
+     */
+    if (opcode != 5u || condition != 0xeu || (branch & 0x01000000u) != 0 ||
+        target < header_end || target >= imglen || (target & 3) != 0)
         return -1;
     if (start == 0 || end <= start || (start & 3u))
         return -1;
