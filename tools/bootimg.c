@@ -2265,7 +2265,11 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 return -7;
             }
         }
-        fclose(f_sig);
+        if (fclose(f_sig) != 0) {
+            free(sig_der);
+            tools_loge("Failed closing BootSignature-signed image %s\n", out_boot_path);
+            return -7;
+        }
         free(sig_der);
         tools_logi("- Signed boot image with BootSignature v1 at offset %llu (%zu bytes)\n",
                    (unsigned long long)signed_payload_end, sig_der_len);
@@ -2283,10 +2287,45 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             return -7;
         }
 
-        uint64_t min_final = ALIGN(new_vbmeta_offset + (uint64_t)new_vbmeta_size + AVB_FOOTER_SIZE, (uint64_t)page_size);
         uint64_t final_total = (uint64_t)orig_total_size;
+        uint64_t vbmeta_end = 0;
+        uint64_t footer_end = 0;
+        if (new_vbmeta_size > UINT64_MAX ||
+            new_vbmeta_offset > UINT64_MAX - (uint64_t)new_vbmeta_size) {
+            tools_loge("New AVB0 offset/size overflows the supported file range\n");
+            free(new_vbmeta);
+            return -6;
+        }
+        vbmeta_end = new_vbmeta_offset + (uint64_t)new_vbmeta_size;
+        if (vbmeta_end > UINT64_MAX - AVB_FOOTER_SIZE) {
+            tools_loge("New AVB footer offset overflows\n");
+            free(new_vbmeta);
+            return -6;
+        }
+        footer_end = vbmeta_end + AVB_FOOTER_SIZE;
+        if (new_vbmeta_offset > (uint64_t)LONG_MAX || footer_end > (uint64_t)INT32_MAX) {
+            tools_loge("New AVB metadata exceeds the supported 32-bit file offset range\n");
+            free(new_vbmeta);
+            return -6;
+        }
+        uint64_t min_final = footer_end;
+        uint64_t remainder = min_final % (uint64_t)page_size;
+        if (remainder != 0) {
+            uint64_t padding = (uint64_t)page_size - remainder;
+            if (min_final > UINT64_MAX - padding) {
+                tools_loge("Aligned AVB image size overflows\n");
+                free(new_vbmeta);
+                return -6;
+            }
+            min_final += padding;
+        }
+        if (min_final > (uint64_t)INT32_MAX) {
+            tools_loge("AVB image exceeds the supported 32-bit file size\n");
+            free(new_vbmeta);
+            return -6;
+        }
         if (has_avb) {
-            if (new_vbmeta_offset + (uint64_t)new_vbmeta_size + AVB_FOOTER_SIZE > final_total) {
+            if (footer_end > final_total) {
                 tools_loge("New AVB0 (%zu bytes at %llu) does not fit in partition image (%llu bytes)\n",
                            new_vbmeta_size, (unsigned long long)new_vbmeta_offset,
                            (unsigned long long)final_total);
@@ -2327,7 +2366,11 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             tools_loge("Cannot write AVBf footer to %s\n", out_boot_path);
             return -7;
         }
-        fclose(f_avb);
+        if (fclose(f_avb) != 0) {
+            free(new_vbmeta);
+            tools_loge("Failed closing AVB-signed boot image %s\n", out_boot_path);
+            return -7;
+        }
         tools_logi("- Signed boot image with AVB 2.0 at offset %llu (%zu bytes, footer at %llu)\n",
                    (unsigned long long)new_vbmeta_offset, new_vbmeta_size, (unsigned long long)footer_off);
         free(new_vbmeta);
