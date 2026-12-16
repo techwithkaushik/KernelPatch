@@ -27,8 +27,8 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     assert(get_arm32_zimage_info(NULL, image, sizeof(image)) == -1);
 
-    /* A32 B +8 from PC=image+0x28 reaches the code at 0x30. */
-    put_le32(image + 0x20, 0xea000002u);
+    /* A32 B +20 from PC=image+0x28 reaches code at 0x3c. */
+    put_le32(image + 0x20, 0xea000005u);
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
     assert(is_arm32_zimage(image, sizeof(image)));
     assert(is_arm32_zimage(image, 0x28));
@@ -41,7 +41,7 @@ int main(void)
     assert(info.end_address == 0x80100000u);
     assert(info.linked_size == 0x000f8000u);
     assert(info.entry_branch == 0xea000002u);
-    assert(info.entry_offset == 0x30u);
+    assert(info.entry_offset == 0x3cu);
 
     put_le32(image + 0x2c, 0x80008000u);
     info = (arm32_zimage_info_t) {
