@@ -105,12 +105,19 @@ int main(void)
         map.extra_size = 0;
         map.start_size = -1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.start_size = 0;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.start_size = 0x900000;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         map.start_size = 0x20000;
         map.alloc_size = -1;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         map.alloc_size = 0x3000;
         map.start_offset = 0x4000;
         map.kernel_pa = 0xFFFFFFFFFFFFFFF0ULL;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
+        map.kernel_pa = 0xFFFFFFFFFF000000ULL;
+        map.start_offset = 0;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         CHECK(kp_arm32_build_map_memory_plan(&map, 0) == -1);
     }
