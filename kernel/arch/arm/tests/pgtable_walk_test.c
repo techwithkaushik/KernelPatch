@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "pgtable.h"
+#include "mmu.h"
 
 extern int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
                                       uintptr_t (*phys_to_virt)(uint64_t, void *),
@@ -83,6 +84,50 @@ static void test_short_coarse_pages(void)
            0, &pa, 0) == -2);
 }
 
+static void test_lpae_selected_truncated_root(void)
+{
+    uint64_t pa = 0, leaf = 0;
+    const struct arm32_mmu_root root = {
+        .pa = 0x234560000ull,
+        .table_size = 4096u,
+        .alignment = 4096u,
+        .va_base = 0xc0000000u,
+        .format = ARM32_TRANSLATION_LPAE,
+        .from_ttbr1 = 1u,
+        .start_level = 2u,
+        .txsz = 2u,
+    };
+    const uint32_t va = 0xc0001234u;
+
+    memset(lpae_l2, 0, sizeof(lpae_l2));
+    memset(lpae_l3, 0, sizeof(lpae_l3));
+
+    /* A selected L2 root may terminate directly in a 2 MiB block. */
+    lpae_l2[0] = 0x60000000ull | ARM32_LPAE_DESC_BLOCK;
+    assert(arm32_lpae_translate_selected(&root, (uintptr_t)lpae_l2, va,
+           map_pa, 0, &pa, &leaf) == 0);
+    assert(pa == 0x60001234ull);
+    assert(leaf == lpae_l2[0]);
+
+    /* Or continue through an L3 table and resolve a 4 KiB page. */
+    lpae_l2[0] = LPAE_L3_PA | ARM32_LPAE_DESC_TABLE;
+    lpae_l3[arm32_lpae_l3_index(va)] =
+        0x70001000ull | ARM32_LPAE_DESC_PAGE;
+    assert(arm32_lpae_translate_selected(&root, (uintptr_t)lpae_l2, va,
+           map_pa, 0, &pa, &leaf) == 0);
+    assert(pa == 0x70001234ull);
+
+    /* A truncated 128-byte L2 root exposes only 16 entries. */
+    {
+        struct arm32_mmu_root small = root;
+        small.table_size = 128u;
+        small.alignment = 128u;
+        small.va_base = 0xc0000000u;
+        assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
+               0xc2000000u, map_pa, 0, &pa, 0) == -1);
+    }
+}
+
 static void test_lpae_walk(void)
 {
     uint64_t pa = 0, leaf = 0;
@@ -126,5 +171,6 @@ int main(void)
     test_short_sections();
     test_short_coarse_pages();
     test_lpae_walk();
+    test_lpae_selected_truncated_root();
     return 0;
 }
