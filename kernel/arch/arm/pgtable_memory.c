@@ -10,7 +10,10 @@ int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
     void *mapped;
     uintptr_t mapped_base;
 
-    if (!table_va || !phys_to_virt || table_size == 0u ||
+    if (!table_va)
+        return -1;
+    *table_va = 0;
+    if (!phys_to_virt || table_size == 0u ||
         alignment == 0u || (alignment & (alignment - 1u)) != 0u ||
         (table_pa & ((uint64_t)alignment - 1u)) != 0u)
         return -1;
@@ -43,7 +46,10 @@ int arm32_table_entry_address(void *table_va, uint32_t table_size,
     uintptr_t address;
     uint32_t count;
 
-    if (!table_va || !entry_va || table_size == 0u ||
+    if (!entry_va)
+        return -1;
+    *entry_va = 0;
+    if (!table_va || table_size == 0u ||
         (entry_size != 4u && entry_size != 8u) ||
         (table_size % entry_size) != 0u)
         return -1;
@@ -73,7 +79,10 @@ int arm32_table_resolve_for_walk(uint64_t pa, uint32_t size,
         (struct arm32_table_resolver_context *)opaque;
     void *mapped = 0;
 
-    if (!resolver || !resolver->map || !va ||
+    if (!va)
+        return -1;
+    *va = 0;
+    if (!resolver || !resolver->map ||
         arm32_resolve_table_memory(pa, size, alignment, resolver->map,
                                    resolver->context, &mapped) != 0)
         return -1;
