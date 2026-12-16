@@ -127,7 +127,9 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
         root->txsz > 7u)
         return ARM32_PGTABLE_INVALID;
 
-    if (root->table_size != root->alignment)
+    if (root->table_size != root->alignment ||
+        root->va_start >= root->va_end ||
+        (uint64_t)va < root->va_start || (uint64_t)va >= root->va_end)
         return ARM32_PGTABLE_INVALID;
     if (root->from_ttbr1) {
         if (root->txsz != 0u &&
@@ -161,6 +163,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
 
     if (!root || !root_va || !phys_to_virt || !pa ||
         root->format != ARM32_TRANSLATION_LPAE ||
+        root->va_start >= root->va_end ||
+        (uint64_t)va < root->va_start || (uint64_t)va >= root->va_end ||
         (root->start_level != 1u && root->start_level != 2u) ||
         root->table_size < 8u || (root->table_size & 7u) != 0u ||
         root->table_size != root->alignment || root->txsz > 7u ||
@@ -250,6 +254,8 @@ int arm32_lpae_translate(uintptr_t root_va, uint32_t va,
         .table_size = 32u,
         .alignment = 32u,
         .va_base = 0u,
+        .va_start = 0u,
+        .va_end = 1ull << 32,
         .format = ARM32_TRANSLATION_LPAE,
         .from_ttbr1 = 0u,
         .start_level = 1u,
