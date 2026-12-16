@@ -458,6 +458,7 @@ jobs:
           cmake -S tools -B tools-build -DCMAKE_BUILD_TYPE=Release
           cmake --build tools-build --parallel 2
           test -x tools-build/kptools
+          python3 tools/tests/detect_arch_cli_test.py "$PWD/tools-build/kptools"
 
       - uses: actions/upload-artifact@v4
         with:
