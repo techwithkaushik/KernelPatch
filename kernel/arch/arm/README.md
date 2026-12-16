@@ -50,3 +50,59 @@ A successful check is **not** an ARM32 `kpimg` build. The current
 `kernel/base/cache.S`, and `kernel/kpimg.lds` still contain AArch64-specific
 bootstrap, system-register, or linker assumptions. They must receive dedicated
 AArch32 implementations before the full payload can be enabled.
+
+
+## Full-payload integration gates (must all pass before enabling patching)
+
+The current ARM32 branch is intentionally **not patch-ready**. The following
+source-level blockers are confirmed in this branch and are tracked separately
+from the isolated backend:
+
+1. `kernel/arch/arm/setup1.S` exports only the byte-copy helpers
+   `memcpy8` and `rmemcpy32`; it does not yet provide `setup_entry`,
+   `setup`, `start_prepare`, or `map_prepare`.
+2. The active `kernel/base/setup1.S` remains AArch64 assembly. Its entry
+   receives the FDT pointer in `x0`, preserves the AArch64 bootloader
+   argument registers, and branches into the AArch64 setup path. This is not
+   an AAPCS32 entry contract and must not be mechanically translated.
+3. `kernel/kpimg.lds` still declares `OUTPUT_ARCH(aarch64)` and places the
+   AArch64 setup/map/start sections. A separate ARM32 linker layout and
+   verified linker-symbol bounds are required.
+4. `kernel/base/setup.c` currently implements
+   `setup_find_kallsyms_lookup_name_offset()` as a zero-returning placeholder.
+   A real ARM32 symbol-discovery path is required before runtime initialization.
+5. `kernel/base/start.c`, `kernel/base/map.c`, and `kernel/base/map1.S`
+   still contain AArch64 system-register, descriptor, and bootstrap assumptions.
+   The ARM32 read-only MMU/page-table helpers are not substitutes for a live
+   page-table mapper, allocator, or architecture-specific mapping transition.
+6. `tools/patch.c` deliberately rejects a validated ARM32 zImage and ARM32
+   kpimg. The rejection is a safety boundary, not evidence that an image can
+   already be patched.
+7. APatch packaging must not enable the ARM32 patch flow until the complete
+   ARM32 kpimg, kptools, kpatch runtime, busybox, and bootctl payloads have
+   matching ABI and end-to-end validation.
+
+### Required acceptance sequence
+
+- Document and verify the actual bootloader-to-zImage entry state for the
+  target device and the KernelPatch setup hand-off. Do not assume the AArch64
+  FDT-register convention or Linux decompressor convention is the KernelPatch
+  loader contract.
+- Implement an AAPCS32 entry and setup relocation with explicit register,
+  stack, exception-level/processor-mode, MMU, cache, and physical-address
+  preconditions.
+- Add a dedicated ARM32 linker script; assert every setup/map/start symbol
+  range and image-layout boundary at link time.
+- Port the map transition, page-table mutation, cache/TLB maintenance,
+  allocation lifecycle, and runtime start path. The existing ARM32 walker
+  remains read-only until those pieces are implemented and tested.
+- Add host-side tests for image layout and relocation arithmetic, cross-built
+  ELF32 symbol/relocation checks, and emulator/device tests before changing
+  the fail-closed patch guard.
+- Only then connect the verified payload to APatch packaging and exercise
+  patch/restore on disposable image copies. Do not flash an unverified image.
+
+A successful backend compile or APK build is not an acceptance criterion for
+bootability or root availability. Root-management features should be tested
+as normal, user-authorized functionality; this port does not implement
+security-check evasion or concealment from other apps.
