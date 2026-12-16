@@ -2017,7 +2017,7 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
     // decompress the kernel into memory
     uint8_t *raw = NULL;
     uint32_t raw_size = 0;
-    int rc = auto_depress_to_mem(compressed, compressed_size, &raw, &raw_size, NULL);
+    rc = auto_depress_to_mem(compressed, compressed_size, &raw, &raw_size, NULL);
     free(compressed);
     if (rc) {
         tools_loge("decompress kernel failed\n");
