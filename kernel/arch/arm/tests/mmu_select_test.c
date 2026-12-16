@@ -110,6 +110,13 @@ static void test_lpae_root_selection(void)
     assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == 0);
     assert(r.from_ttbr1 == 1 && r.start_level == 2u);
 
+    /* T1SZ=0 makes TTBR1 the complement of a nonzero T0SZ range. */
+    s.ttbcr = (1u << 31) | 1u;
+    assert(arm32_select_mmu_root(&s, 0x80000000u, &r) == 0);
+    assert(r.from_ttbr1 == 1u && r.txsz == 0u);
+    assert(r.va_start == 0x80000000ull && r.va_end == (1ull << 32));
+    assert(r.va_base == 0u && r.table_size == 32u);
+
     /* TxSZ=7 uses a 128-byte truncated L2 root. */
     s.ttbcr = (1u << 31) | 7u;
     assert(arm32_select_mmu_root(&s, 0x01ffffffu, &r) == 0);
