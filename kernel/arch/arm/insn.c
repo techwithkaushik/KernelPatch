@@ -75,6 +75,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                 info->condition = (uint8_t)(insn >> 28);
                 if (arm32_branch_target(address, 8u, displacement, 0,
                                         &info->target) != ARM32_INSN_OK)
+                    info->length = 0;
+                    info->kind = ARM32_BRANCH_NONE;
+                    info->target = 0;
                     return ARM32_INSN_INVALID;
             }
             return ARM32_INSN_OK;
@@ -105,6 +108,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
             if (arm32_branch_target(address, 4u,
                     sign_extend(first & 0xffu, 8) * 2, 1,
                     &info->target) != ARM32_INSN_OK)
+                info->length = 0;
+                info->kind = ARM32_BRANCH_NONE;
+                info->target = 0;
                 return ARM32_INSN_INVALID;
             return ARM32_INSN_OK;
         }
@@ -115,6 +121,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
             if (arm32_branch_target(address, 4u,
                     sign_extend(first & 0x7ffu, 11) * 2, 1,
                     &info->target) != ARM32_INSN_OK)
+                info->length = 0;
+                info->kind = ARM32_BRANCH_NONE;
+                info->target = 0;
                 return ARM32_INSN_INVALID;
             return ARM32_INSN_OK;
         }
@@ -138,6 +147,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                 if (arm32_branch_target(address, 4u,
                         sign_extend(imm, 25), 1,
                         &info->target) != ARM32_INSN_OK)
+                    info->length = 0;
+                    info->kind = ARM32_BRANCH_NONE;
+                    info->target = 0;
                     return ARM32_INSN_INVALID;
                 return ARM32_INSN_OK;
             }
@@ -155,6 +167,9 @@ int arm32_decode_branch(uint32_t address, enum arm32_instruction_set isa,
                     if (arm32_branch_target(address, 4u,
                             sign_extend(imm, 21), 1,
                             &info->target) != ARM32_INSN_OK)
+                        info->length = 0;
+                        info->kind = ARM32_BRANCH_NONE;
+                        info->target = 0;
                         return ARM32_INSN_INVALID;
                 }
                 return ARM32_INSN_OK;
