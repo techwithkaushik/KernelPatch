@@ -476,3 +476,64 @@ jobs:
             pgtable_memory_arm32.o
             pgtable_alloc_arm32.o
             *.disassembly
+
+  build-android-kptools:
+    name: Build Android kptools (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: armeabi-v7a
+            elf_class: ELF32
+            elf_machine: ARM
+          - abi: arm64-v8a
+            elf_class: ELF64
+            elf_machine: AArch64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018
+
+      - name: Configure Android kptools
+        run: |
+          set -euxo pipefail
+          cp kernel/include/preset.h tools/preset.h
+          cmake -S tools -B "build-kptools-${{ matrix.abi }}" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="${{ matrix.abi }}" \
+            -DANDROID_PLATFORM=android-24
+
+      - name: Compile Android kptools
+        run: |
+          set -euxo pipefail
+          cmake --build "build-kptools-${{ matrix.abi }}" --parallel 2
+          test -x "build-kptools-${{ matrix.abi }}/kptools"
+          file "build-kptools-${{ matrix.abi }}/kptools"
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
+            -h "build-kptools-${{ matrix.abi }}/kptools" | tee kptools-elf.txt
+          grep -q "${{ matrix.elf_class }}" kptools-elf.txt
+          grep -q "${{ matrix.elf_machine }}" kptools-elf.txt
+          "build-kptools-${{ matrix.abi }}/kptools" --help > kptools-help.txt || true
+          grep -q "Kernel Image Patch Tools" kptools-help.txt
+
+      - name: Stage ABI-labelled tool
+        run: |
+          set -euxo pipefail
+          mkdir -p "artifact/${{ matrix.abi }}"
+          install -m 0755 "build-kptools-${{ matrix.abi }}/kptools" \
+            "artifact/${{ matrix.abi }}/libkptools.so"
+          cp kptools-elf.txt "artifact/${{ matrix.abi }}/"
+          cp kptools-help.txt "artifact/${{ matrix.abi }}/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KernelPatch-kptools-${{ matrix.abi }}
+          path: artifact/${{ matrix.abi }}/
+          if-no-files-found: error
+          retention-days: 14
+
