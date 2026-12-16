@@ -10,8 +10,8 @@ uses the common interfaces under `kernel/include`.
 - `kernel/include/cache.h` and `kernel/include/barrier.h`: shared APIs with ARMv7-specific branches.
 - `puff/setjmp.S`: AAPCS32 context save/restore for the common puff inflater.
 - `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
-- `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks.
-- `mmu.c` / `mmu.h`: privileged TTBCR/TTBR0/TTBR1 snapshot and safe short-descriptor TTBR selection. LPAE root selection intentionally remains unsupported pending T0SZ/T1SZ and reduced L1-table layout support.
+- `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks. Failure paths clear result outputs; the walker never allocates or edits page tables.
+- `mmu.c` / `mmu.h`: privileged TTBCR/TTBR0/TTBR1 snapshot and short-descriptor/LPAE root selection, including T0SZ/T1SZ windows and reduced root tables. The selected-root walkers remain read-only and require a caller-supplied, bounds-aware physical-to-virtual resolver.
 - `insn.c` / `insn.h`: conservative A32 B/BL and Thumb-1 B/conditional-B decoding; unsupported PC-relative instructions are rejected.
 - `insn_reloc.c`: bounded single-branch and multi-instruction relocation for the supported subset. It preserves instruction sizes and remaps internal branches only to decoded instruction boundaries.
 - `hook_patch.c`: A32 and Thumb absolute entry patch encoders plus a bounded trampoline byte builder. The builder relocates a caller-supplied whole-instruction span and appends an absolute jump back to the first untouched instruction. It emits no veneers or expanded instructions.
