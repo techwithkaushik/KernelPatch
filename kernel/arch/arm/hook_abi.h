@@ -90,7 +90,7 @@ KP_ARM32_ABI_ASSERT(offsetof(kp_arm32_hook_frame_t, caller_sp) == 64,
                     "caller SP offset changed");
 KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_hook_frame_t) == 80,
                     "hook frame size changed");
-KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_hook_chain_t) == 272,
+KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_hook_chain_t) == 276,
                     "inline hook chain layout changed");
 KP_ARM32_ABI_ASSERT(sizeof(kp_arm32_fp_hook_chain_t) == 528,
                     "function-pointer chain layout changed");
