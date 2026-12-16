@@ -1814,6 +1814,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             if (extracted_dtb) free(extracted_dtb);
             fclose(f_orig);
             bootsign_free(sign_mat);
+            avbsign_free_key(avb_key);
             return -3;
         }
         if (fseek(f_orig, (long)rest_data_offset, SEEK_SET) != 0 ||
@@ -1883,6 +1884,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                     if (extracted_dtb) free(extracted_dtb);
                     fclose(f_orig);
                     bootsign_free(sign_mat);
+                    avbsign_free_key(avb_key);
                     return -3;
                 }
                 memcpy(tail_buf, rest_buf_tmp + trailer_start, tail_data_len);
@@ -1915,6 +1917,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (extracted_dtb) free(extracted_dtb);
                 fclose(f_orig);
                 bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
                 return -3;
             }
             memcpy(rest_buf, rest_buf_tmp, rest_buf_offset);
@@ -2054,7 +2057,9 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (extracted_dtb) free(extracted_dtb);
         if (rest_buf) free(rest_buf);
         if (tail_buf) free(tail_buf);
+        free(orig_vbmeta);
         bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
         return -4;
     }
 
@@ -2187,6 +2192,9 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (extracted_dtb) free(extracted_dtb);
                 if (rest_buf) free(rest_buf);
                 if (tail_buf) free(tail_buf);
+                free(orig_vbmeta);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
                 return -4;
             }
             if (tail_buf && tail_data_len > 0 &&
@@ -2221,6 +2229,9 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (extracted_dtb) free(extracted_dtb);
                 if (rest_buf) free(rest_buf);
                 if (tail_buf) free(tail_buf);
+                free(orig_vbmeta);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
                 return -4;
             }
             if (has_avb) {
