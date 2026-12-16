@@ -97,7 +97,8 @@ from the isolated backend:
   allocation lifecycle, and runtime start path. The existing ARM32 walker
   remains read-only until those pieces are implemented and tested.
 - Add host-side tests for image layout and relocation arithmetic, cross-built
-  ELF32 symbol/relocation checks, and emulator/device tests before changing
+  ELF32 symbol/relocation checks (the read-only structural gate is
+  `tools/arm32-elf-audit.py`), and emulator/device tests before changing
   the fail-closed patch guard.
 - Only then connect the verified payload to APatch packaging and exercise
   patch/restore on disposable image copies. Do not flash an unverified image.
