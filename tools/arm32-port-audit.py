@@ -72,6 +72,12 @@ def main() -> int:
     else:
         print("PASS: no obvious zero-return kallsyms discovery stub")
 
+    arm32_sources = makefile.split("ARM32_SRCS :=", 1)[-1].split("\n", 1)[0]
+    if "arch/arm/setup1.S" not in arm32_sources:
+        blockers.append("AArch32 setup copy assembly is not part of the backend compile target")
+    else:
+        print("PASS: AArch32 setup copy assembly is included in backend compile target")
+
     if "arm32-backend-check: $(ARM32_OBJS)" not in makefile:
         blockers.append("isolated ARM32 backend compile target changed; review build gating")
     else:
