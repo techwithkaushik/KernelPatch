@@ -91,11 +91,24 @@ void read_file_align(const char *path, char **con, int *out_len, int align)
 
 void write_file(const char *path, const char *con, int len, bool append)
 {
+    if (!path || (!con && len != 0) || len < 0) {
+        errno = EINVAL;
+        tools_log_errno_exit("invalid write_file arguments for %s\n", path ? path : "(null)");
+    }
+
     FILE *fout = fopen(path, append ? "ab" : "wb");
     if (!fout) tools_log_errno_exit("open file %s\n", path);
-    int writelen = fwrite(con, 1, len, fout);
-    if (writelen != len) tools_log_errno_exit("write file %s\n", path);
-    fclose(fout);
+
+    if (len != 0 && fwrite(con, 1, (size_t)len, fout) != (size_t)len) {
+        int saved_errno = errno ? errno : EIO;
+        fclose(fout);
+        errno = saved_errno;
+        tools_log_errno_exit("write file %s\n", path);
+    }
+    if (fclose(fout) != 0) {
+        if (!errno) errno = EIO;
+        tools_log_errno_exit("close file %s\n", path);
+    }
 }
 
 int64_t int_unpack(void *ptr, int32_t size, bool is_be)
