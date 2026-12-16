@@ -607,28 +607,92 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
 
     if (method == 2) {
         tools_logi(" Detected LZ4 Frame. Decompressing with lz4frame...\n");
-        LZ4F_decompressionContext_t dctx;
-        LZ4F_createDecompressionContext(&dctx, LZ4F_VERSION);
+        LZ4F_decompressionContext_t dctx = NULL;
+        size_t create_rc = LZ4F_createDecompressionContext(&dctx, LZ4F_VERSION);
+        if (LZ4F_isError(create_rc)) {
+            tools_loge("Cannot create LZ4 decompression context: %s\n",
+                       LZ4F_getErrorName(create_rc));
+            return -1;
+        }
 
-        size_t dstCapacity = 64 * 1024 * 1024;
-        void *dst = malloc(dstCapacity);
-        if (!dst) return -1;
-
-        size_t consumedSize = size;
-        size_t producedSize = dstCapacity;
-
-        size_t ret = LZ4F_decompress(dctx, dst, &producedSize, data, &consumedSize, NULL);
-
-        if (LZ4F_isError(ret)) {
-            tools_loge("LZ4 Decompression failed: %s\n", LZ4F_getErrorName(ret));
+        const size_t chunk_size = 64 * 1024;
+        uint8_t *chunk = malloc(chunk_size);
+        size_t out_cap = chunk_size;
+        uint8_t *dst = malloc(out_cap);
+        if (!chunk || !dst) {
+            free(chunk);
             free(dst);
             LZ4F_freeDecompressionContext(dctx);
             return -1;
         }
-        tools_logi("Decompressed: %zu bytes\n", producedSize);
-        *out_data = dst;
-        *out_size = (uint32_t)producedSize;
+
+        size_t src_pos = 0;
+        size_t out_len = 0;
+        size_t hint = 1;
+        int failed = 0;
+        while (hint != 0) {
+            size_t src_len = size - src_pos;
+            size_t dst_len = chunk_size;
+            hint = LZ4F_decompress(dctx, chunk, &dst_len,
+                                   data + src_pos, &src_len, NULL);
+            if (LZ4F_isError(hint)) {
+                tools_loge("LZ4 Decompression failed: %s\n", LZ4F_getErrorName(hint));
+                failed = 1;
+                break;
+            }
+            src_pos += src_len;
+            if (dst_len > (size_t)INT32_MAX - out_len) {
+                tools_loge("LZ4 output exceeds the supported 32-bit buffer size\n");
+                failed = 1;
+                break;
+            }
+            size_t required = out_len + dst_len;
+            if (required > out_cap) {
+                size_t new_cap = out_cap;
+                while (new_cap < required) {
+                    if (new_cap > (size_t)INT32_MAX / 2) {
+                        new_cap = (size_t)INT32_MAX;
+                        break;
+                    }
+                    new_cap *= 2;
+                }
+                if (new_cap < required) {
+                    failed = 1;
+                    break;
+                }
+                uint8_t *tmp = realloc(dst, new_cap);
+                if (!tmp) {
+                    failed = 1;
+                    break;
+                }
+                dst = tmp;
+                out_cap = new_cap;
+            }
+            if (dst_len) {
+                memcpy(dst + out_len, chunk, dst_len);
+                out_len += dst_len;
+            }
+            if (src_len == 0 && dst_len == 0 && hint != 0) {
+                tools_loge("Truncated or stalled LZ4 frame\n");
+                failed = 1;
+                break;
+            }
+            if (src_pos == size && hint != 0 && src_len == 0) {
+                tools_loge("Truncated LZ4 frame\n");
+                failed = 1;
+                break;
+            }
+        }
+
+        free(chunk);
         LZ4F_freeDecompressionContext(dctx);
+        if (failed || hint != 0 || src_pos != size) {
+            free(dst);
+            return -1;
+        }
+        tools_logi("Decompressed: %zu bytes\n", out_len);
+        *out_data = dst;
+        *out_size = (uint32_t)out_len;
         return 0;
     }
 
