@@ -19,6 +19,13 @@ uses the common interfaces under `kernel/include`.
 The public cache and memory-barrier headers select ARMv7 sequences only when
 `CONFIG_ARM32` is defined. The ARM64 branches are retained unchanged.
 
+
+The setup arithmetic helpers in `setup_prepare.c` are fail-closed: output
+values are reset before validation, negative signed offsets/sizes are rejected
+before widening, and physical-range end overflow is checked before a plan is
+returned. Their plans are still descriptions only; they do not perform the
+physical copy, reserve memory, or install mappings.
+
 ## Not yet integrated
 
 The relocator supports only a narrow A32/Thumb-1 instruction subset. Thumb-2
