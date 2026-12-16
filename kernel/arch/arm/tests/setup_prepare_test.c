@@ -148,6 +148,7 @@ int main(void)
     {
         setup_preset_t setup = {0};
         kp_arm32_start_copy_plan_t plan = {0};
+        setup.kernel_size = 0x22000000;
         setup.start_offset = 0x4000;
         setup.extra_size = 0x200;
         CHECK(kp_arm32_build_start_copy_plan(
@@ -160,6 +161,14 @@ int main(void)
         CHECK(kp_arm32_build_start_copy_plan(
                   &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
         setup.start_offset = 0x4000;
+        setup.kernel_size = 0x8f41ff;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0x00000012F0000000ULL, 0x900000,
+                  0x810000, 0x800000, &plan) == -1);
+        setup.kernel_size = 0x22000000;
+        CHECK(kp_arm32_build_start_copy_plan(
+                  &setup, 0xffffffffffffffffULL - 0x22000000ULL + 1ULL,
+                  0x900000, 0x810000, 0x800000, &plan) == -1);
         setup.extra_size = -1;
         CHECK(kp_arm32_build_start_copy_plan(
                   &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
