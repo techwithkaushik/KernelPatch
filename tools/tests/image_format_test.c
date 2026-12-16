@@ -44,6 +44,29 @@ int main(void)
     assert(info.linked_size == 0x000f8000u);
     assert(info.entry_branch == 0xea000005u);
     assert(info.entry_offset == 0x3cu);
+    assert(info.entry_instruction_set == 0u);
+
+    /*
+     * CONFIG_THUMB2_KERNEL switches to Thumb-2 at 0x1c, then B.W at 0x20
+     * branches from PC=0x24 to the first instruction at 0x3c.
+     */
+    put_le32(image + 0x1c, 0xe24ff003u);
+    image[0x20] = 0x00; image[0x21] = 0xf0;
+    image[0x22] = 0x0c; image[0x23] = 0xb8;
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
+    assert(info.entry_offset == 0x3cu);
+    assert(info.entry_instruction_set == 1u);
+
+    /* Reject Thumb BL.W and conditional B.W at the zImage entry. */
+    image[0x22] = 0x00; image[0x23] = 0xf8;
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    image[0x22] = 0x0c; image[0x23] = 0x80;
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+
+    /* Restore the valid A32 fixture for the remaining negative tests. */
+    put_le32(image + 0x1c, 0xe1a00000u);
+    put_le32(image + 0x20, 0xea000005u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
 
     put_le32(image + 0x2c, 0x80008000u);
     info = (arm32_zimage_info_t) {
