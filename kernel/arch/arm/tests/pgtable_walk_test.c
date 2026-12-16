@@ -216,6 +216,44 @@ static void test_lpae_split_boundary_blocks(void)
            0x02001234u, map_pa, 0, &pa, 0) == -1);
 }
 
+static void test_walk_outputs_clear_on_failure(void)
+{
+    uint64_t pa = 0xfeedfaceull;
+    uint64_t leaf64 = 0xfeedfaceull;
+    uint32_t leaf32 = 0xfeedfaceu;
+    struct arm32_mmu_root short_root = {
+        .table_size = 128u, .alignment = 128u,
+        .va_start = 0u, .va_end = 0x02000000ull,
+        .format = ARM32_TRANSLATION_SHORT_DESC,
+        .start_level = 1u, .txsz = 7u,
+    };
+    struct arm32_mmu_root lpae_root = {
+        .table_size = 128u, .alignment = 128u,
+        .va_base = 0xfe000000u, .va_start = 0xfe000000ull,
+        .va_end = 1ull << 32, .format = ARM32_TRANSLATION_LPAE,
+        .from_ttbr1 = 1u, .start_level = 2u, .txsz = 7u,
+    };
+
+    assert(arm32_short_desc_translate_selected(&short_root,
+           (uintptr_t)short_l1, 0x02000000u, map_pa, 0,
+           &pa, &leaf32) == -1);
+    assert(pa == 0u && leaf32 == 0u);
+
+    pa = 0xfeedfaceull;
+    leaf64 = 0xfeedfaceull;
+    assert(arm32_lpae_translate_selected(&lpae_root,
+           (uintptr_t)lpae_l2, 0xfdffffffu, map_pa, 0,
+           &pa, &leaf64) == -1);
+    assert(pa == 0u && leaf64 == 0u);
+
+    pa = 0xfeedfaceull;
+    leaf64 = 0xfeedfaceull;
+    assert(arm32_lpae_translate_selected(&lpae_root,
+           (uintptr_t)lpae_l2, 0xfe000000u, map_pa, 0,
+           &pa, &leaf64) == -2);
+    assert(pa == 0u && leaf64 == 0u);
+}
+
 static void test_lpae_walk(void)
 {
     uint64_t pa = 0, leaf = 0;
@@ -259,6 +297,7 @@ int main(void)
     test_short_sections();
     test_short_truncated_ttbr0_root();
     test_short_coarse_pages();
+    test_walk_outputs_clear_on_failure();
     test_lpae_walk();
     test_lpae_selected_truncated_root();
     test_lpae_split_boundary_blocks();
