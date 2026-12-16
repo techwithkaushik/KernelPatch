@@ -110,6 +110,12 @@ def main() -> int:
         else:
             print("PASS: ARM32 page-table branch uses ARMv7 TLBI operations")
 
+    if "ICIALLUIS" not in cache_s or "DCCMVAU" not in cache_s:
+        blockers.append("ARM32 executable-code cache maintenance lacks PoU clean or inner-shareable I-cache invalidation")
+    elif ".Lflush_dcache_overflow" not in cache_s or ".Lclean_area_overflow" not in cache_s:
+        blockers.append("ARM32 cache range helpers lack explicit overflow exits")
+    else:
+        print("PASS: ARM32 cache maintenance cleans to PoU and broadcasts I-cache invalidation")
     if "__arm32_flush_tlb_local" not in cache_s or "__arm32_flush_tlb_all" not in cache_s:
         blockers.append("ARM32 local/broadcast TLB assembly helpers are missing")
     else:
