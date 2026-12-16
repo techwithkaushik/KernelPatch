@@ -10,8 +10,6 @@
  * the caller supplied phys_to_virt callback. This keeps address-space policy
  * outside the descriptor walker and avoids assuming PA == kernel VA.
  */
-typedef uintptr_t (*arm32_phys_to_virt_fn)(uint64_t pa, void *opaque);
-
 enum {
     ARM32_PGTABLE_OK = 0,
     ARM32_PGTABLE_INVALID = -1,
