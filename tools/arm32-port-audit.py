@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Read-only audit of the KernelPatch ARM32 full-payload integration gates."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+
+def read(root: Path, relative: str) -> str:
+    path = root / relative
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise RuntimeError(f"cannot read {relative}: {exc}") from exc
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "repository",
+        nargs="?",
+        type=Path,
+        default=Path(__file__).resolve().parents[1],
+        help="KernelPatch repository root (default: parent of this script)",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="return exit status 1 when any full-payload blocker remains",
+    )
+    args = parser.parse_args()
+    root = args.repository.resolve()
+
+    try:
+        linker = read(root, "kernel/kpimg.lds")
+        arm_setup = read(root, "kernel/arch/arm/setup1.S")
+        active_setup = read(root, "kernel/base/setup1.S")
+        setup_c = read(root, "kernel/base/setup.c")
+        makefile = read(root, "kernel/Makefile")
+        patch_c = read(root, "tools/patch.c")
+    except RuntimeError as exc:
+        print(f"AUDIT ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    blockers: list[str] = []
+
+    if re.search(r"OUTPUT_ARCH\s*\(\s*aarch64\s*\)", linker, re.I):
+        blockers.append("kpimg.lds still links an AArch64 payload")
+    else:
+        print("PASS: linker script is not explicitly AArch64")
+
+    if not re.search(r"\.global\s+setup_entry\b", arm_setup):
+        blockers.append("AArch32 setup1.S has no exported setup_entry")
+    else:
+        print("PASS: AArch32 setup_entry symbol is present")
+
+    if re.search(r"\b[wx](?:[0-9]|[12][0-9]|30)\b", active_setup):
+        blockers.append("active base/setup1.S still contains AArch64 registers")
+    else:
+        print("PASS: active setup assembly has no obvious AArch64 register operands")
+
+    if re.search(
+        r"setup_find_kallsyms_lookup_name_offset[\s\S]*?return\s+0\s*;",
+        setup_c,
+    ):
+        blockers.append("kallsyms lookup offset discovery is still a zero-return stub")
+    else:
+        print("PASS: no obvious zero-return kallsyms discovery stub")
+
+    if "arm32-backend-check: $(ARM32_OBJS)" not in makefile:
+        blockers.append("isolated ARM32 backend compile target changed; review build gating")
+    else:
+        blockers.append("ARM32 Makefile target is only an isolated backend object check")
+
+    if "ARM32 patching is not integrated yet" in patch_c:
+        blockers.append("host patcher intentionally rejects ARM32 zImage payloads")
+    else:
+        print("PASS: no known ARM32 zImage fail-closed marker; review before enabling")
+
+    print()
+    if blockers:
+        print(f"ARM32 FULL-PAYLOAD STATUS: NOT READY ({len(blockers)} blocker(s))")
+        for index, item in enumerate(blockers, 1):
+            print(f"  BLOCK {index}: {item}")
+        print("This audit is read-only. It does not build, patch, flash, or modify images.")
+        return 1 if args.strict else 0
+
+    print("ARM32 FULL-PAYLOAD STATUS: source gates look clear; this is not proof of bootability.")
+    print("Continue with cross-link, relocation, emulator, and device validation.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
