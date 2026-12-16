@@ -34,6 +34,8 @@ int main(void)
     CHECK(kp_arm32_start_runtime_size(0x830000, 0x810000, &out) == -1);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x810000, &out) == -1);
     CHECK(kp_arm32_start_runtime_size(0x810000, 0x830000, 0) == -1);
+    CHECK(kp_arm32_start_runtime_size(0x810000, 0x900001, &out) == 0);
+    CHECK(out == 0xF0001);
 
     CHECK(kp_arm32_start_copy_size(0x8F0000ULL, 0x1234ULL, &out) == 0);
     CHECK(out == 0x8F1234ULL);
@@ -120,6 +122,11 @@ int main(void)
         map.start_offset = 0;
         CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
         CHECK(kp_arm32_build_map_memory_plan(&map, 0) == -1);
+        map.kernel_pa = 0xFFFFFFFFFFFFF000ULL;
+        map.start_offset = 0;
+        map.start_img_size = 0x1000;
+        map.extra_size = 1;
+        CHECK(kp_arm32_build_map_memory_plan(&map, &plan) == -1);
     }
 
     /* Metadata staging mirrors the safe, pointer-explicit portion of the
