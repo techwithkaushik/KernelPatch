@@ -125,12 +125,35 @@ static int find_dtb_offset(const uint8_t *buf, unsigned int sz) {
 }
 
 int write_data_to_file(const char *path, const void *data, size_t size) {
+    if (!path || (!data && size != 0)) {
+        errno = EINVAL;
+        return -1;
+    }
+
     FILE *fp = fopen(path, "wb");
     if (!fp) return -1;
-    fwrite(data, 1, size, fp);
-    fclose(fp);
-    chmod(path, 0644);
-    return 0;
+
+    int rc = 0;
+    int saved_errno = 0;
+    if (size != 0 && fwrite(data, 1, size, fp) != size) {
+        rc = -1;
+        saved_errno = errno ? errno : EIO;
+    }
+    if (rc == 0 && fflush(fp) != 0) {
+        rc = -1;
+        saved_errno = errno ? errno : EIO;
+    }
+    if (fclose(fp) != 0 && rc == 0) {
+        rc = -1;
+        saved_errno = errno ? errno : EIO;
+    }
+
+    if (rc == 0 && chmod(path, 0644) != 0) {
+        rc = -1;
+        saved_errno = errno ? errno : EIO;
+    }
+    if (rc != 0) errno = saved_errno;
+    return rc;
 }
 
 int compress_raw_deflate(const uint8_t *in_data, int in_len, uint8_t **out_data, int *out_len) {
@@ -722,8 +745,12 @@ int auto_depress(const uint8_t *data, size_t size, const char *out_path) {
     uint32_t out_size = 0;
     int rc = auto_depress_to_mem(data, size, &out, &out_size, NULL);
     if (rc) return rc;
-    write_data_to_file(out_path, out, out_size);
+    rc = write_data_to_file(out_path, out, out_size);
     free(out);
+    if (rc != 0) {
+        tools_loge("Failed to write decompressed kernel to %s: %s\\n", out_path, strerror(errno));
+        return -1;
+    }
     return 0;
 }
 
