@@ -231,7 +231,8 @@ int main(void)
     /* Metadata staging mirrors the safe, pointer-explicit portion of the
      * original start_prepare path. */
     {
-        setup_header_t hdr = { .magic = KP_MAGIC };
+        setup_header_t hdr = { .magic = KP_MAGIC,
+                              .config_flags = CONFIG_FLAG_ARM32 };
         setup_preset_t setup = {0};
         start_preset_t start = {0};
         map_data_t map = {0};
@@ -417,6 +418,24 @@ int main(void)
                   0, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, sizeof(backup)) == -1);
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+
+        /* Reject wrong magic and wrong-architecture payloads before staging. */
+        hdr.magic[0] = 'X';
+        start.kernel_pa = 0x1234;
+        map.kernel_pa = 0x5678;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+        hdr.magic[0] = 'K';
+        hdr.config_flags = CONFIG_FLAG_X86_64;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+        hdr.config_flags = CONFIG_FLAG_ARM32;
     }
 
     puts("ARM32 setup preparation helpers: PASS");
