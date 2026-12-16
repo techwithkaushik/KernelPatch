@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "pgtable.h"
+#include "mmu.h"
 
 /*
  * Read-only ARMv7 stage-1 page-table walker.
@@ -77,55 +78,97 @@ int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
     return ARM32_PGTABLE_OK;
 }
 
+int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
+                                   uintptr_t root_va, uint32_t va,
+                                   arm32_phys_to_virt_fn phys_to_virt,
+                                   void *opaque, uint64_t *pa,
+                                   uint64_t *leaf_desc)
+{
+    uint32_t relative_va;
+    unsigned int level;
+    uint32_t entries;
+    const volatile uint64_t *table;
+    uint64_t desc;
+
+    if (!root || !root_va || !phys_to_virt || !pa ||
+        root->format != ARM32_TRANSLATION_LPAE ||
+        (root->start_level != 1u && root->start_level != 2u) ||
+        root->table_size < 8u || (root->table_size & 7u) != 0u)
+        return ARM32_PGTABLE_INVALID;
+
+    if ((uint64_t)va < (uint64_t)root->va_base)
+        return ARM32_PGTABLE_INVALID;
+    relative_va = va - root->va_base;
+    entries = root->table_size / 8u;
+    table = (const volatile uint64_t *)root_va;
+    level = root->start_level;
+
+    if (level == 1u) {
+        uint32_t index = (relative_va >> ARM32_LPAE_L1_SHIFT) & 3u;
+        if (index >= entries)
+            return ARM32_PGTABLE_INVALID;
+        desc = table[index];
+        if (!arm32_lpae_desc_valid(desc))
+            return ARM32_PGTABLE_UNMAPPED;
+        if (arm32_lpae_desc_is_block(desc, 1u)) {
+            *pa = (desc & ARM32_LPAE_L1_BLOCK_MASK) |
+                  ((uint64_t)va & ((1ull << ARM32_LPAE_L1_SHIFT) - 1ull));
+            if (leaf_desc) *leaf_desc = desc;
+            return ARM32_PGTABLE_OK;
+        }
+        if (!arm32_lpae_desc_is_table(desc, 1u))
+            return ARM32_PGTABLE_UNSUPPORTED;
+        table = (const volatile uint64_t *)phys_to_virt(
+            arm32_lpae_table_pa(desc), opaque);
+        if (!table)
+            return ARM32_PGTABLE_INVALID;
+        level = 2u;
+    }
+
+    if (level == 2u) {
+        uint32_t index = (va >> ARM32_LPAE_L2_SHIFT) & ARM32_LPAE_INDEX_MASK;
+        desc = table[index];
+        if (!arm32_lpae_desc_valid(desc))
+            return ARM32_PGTABLE_UNMAPPED;
+        if (arm32_lpae_desc_is_block(desc, 2u)) {
+            *pa = (desc & ARM32_LPAE_L2_BLOCK_MASK) |
+                  ((uint64_t)va & ((1ull << ARM32_LPAE_L2_SHIFT) - 1ull));
+            if (leaf_desc) *leaf_desc = desc;
+            return ARM32_PGTABLE_OK;
+        }
+        if (!arm32_lpae_desc_is_table(desc, 2u))
+            return ARM32_PGTABLE_UNSUPPORTED;
+        table = (const volatile uint64_t *)phys_to_virt(
+            arm32_lpae_table_pa(desc), opaque);
+        if (!table)
+            return ARM32_PGTABLE_INVALID;
+    }
+
+    desc = table[arm32_lpae_l3_index(va)];
+    if (!arm32_lpae_desc_is_page(desc, 3u))
+        return ARM32_PGTABLE_UNMAPPED;
+    *pa = (desc & ARM32_LPAE_L3_PAGE_MASK) |
+          ((uint64_t)va & (ARM32_PAGE_SIZE - 1u));
+    if (leaf_desc) *leaf_desc = desc;
+    return ARM32_PGTABLE_OK;
+}
+
+/* Compatibility wrapper for a complete four-entry L1 root. */
 int arm32_lpae_translate(uintptr_t root_va, uint32_t va,
                          arm32_phys_to_virt_fn phys_to_virt,
                          void *opaque, uint64_t *pa,
                          uint64_t *leaf_desc)
 {
-    if (!root_va || !phys_to_virt || !pa)
-        return ARM32_PGTABLE_INVALID;
-
-    const volatile uint64_t *l1 = (const volatile uint64_t *)root_va;
-    uint64_t d1 = l1[arm32_lpae_l1_index(va)];
-
-    if (!arm32_lpae_desc_valid(d1))
-        return ARM32_PGTABLE_UNMAPPED;
-
-    if (arm32_lpae_desc_is_block(d1, 1)) {
-        *pa = (d1 & ARM32_LPAE_L1_BLOCK_MASK) |
-              ((uint64_t)va & ((1ull << ARM32_LPAE_L1_SHIFT) - 1));
-        if (leaf_desc) *leaf_desc = d1;
-        return ARM32_PGTABLE_OK;
-    }
-    if (!arm32_lpae_desc_is_table(d1, 1))
-        return ARM32_PGTABLE_UNSUPPORTED;
-
-    uintptr_t l2_va = phys_to_virt(arm32_lpae_table_pa(d1), opaque);
-    if (!l2_va) return ARM32_PGTABLE_INVALID;
-    const volatile uint64_t *l2 = (const volatile uint64_t *)l2_va;
-    uint64_t d2 = l2[arm32_lpae_l2_index(va)];
-
-    if (!arm32_lpae_desc_valid(d2))
-        return ARM32_PGTABLE_UNMAPPED;
-    if (arm32_lpae_desc_is_block(d2, 2)) {
-        *pa = (d2 & ARM32_LPAE_L2_BLOCK_MASK) |
-              ((uint64_t)va & ((1ull << ARM32_LPAE_L2_SHIFT) - 1));
-        if (leaf_desc) *leaf_desc = d2;
-        return ARM32_PGTABLE_OK;
-    }
-    if (!arm32_lpae_desc_is_table(d2, 2))
-        return ARM32_PGTABLE_UNSUPPORTED;
-
-    uintptr_t l3_va = phys_to_virt(arm32_lpae_table_pa(d2), opaque);
-    if (!l3_va) return ARM32_PGTABLE_INVALID;
-    const volatile uint64_t *l3 = (const volatile uint64_t *)l3_va;
-    uint64_t d3 = l3[arm32_lpae_l3_index(va)];
-
-    if (!arm32_lpae_desc_is_page(d3, 3))
-        return ARM32_PGTABLE_UNMAPPED;
-
-    *pa = (d3 & ARM32_LPAE_L3_PAGE_MASK) |
-          ((uint64_t)va & (ARM32_PAGE_SIZE - 1));
-    if (leaf_desc) *leaf_desc = d3;
-    return ARM32_PGTABLE_OK;
+    const struct arm32_mmu_root root = {
+        .pa = 0,
+        .table_size = 32u,
+        .alignment = 32u,
+        .va_base = 0u,
+        .format = ARM32_TRANSLATION_LPAE,
+        .from_ttbr1 = 0u,
+        .start_level = 1u,
+        .txsz = 0u,
+    };
+    return arm32_lpae_translate_selected(&root, root_va, va, phys_to_virt,
+                                         opaque, pa, leaf_desc);
 }
