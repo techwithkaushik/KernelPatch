@@ -1,56 +1,34 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "mmu.h"
 
-#define ARM32_TTBCR_EAE (1u << 31)
+#define ARM32_TTBCR_EAE       (1u << 31)
+#define ARM32_TTBCR_T0SZ_MASK 0x7u
+#define ARM32_TTBCR_T1SZ_MASK (0x7u << 16)
 
 int arm32_read_mmu_state(struct arm32_mmu_state *state)
 {
-    uint32_t ttbcr;
-    uint32_t sctlr;
-    uint32_t dacr;
-    uint64_t ttbr0;
-    uint64_t ttbr1;
+    uint32_t ttbcr, sctlr, dacr;
+    uint64_t ttbr0, ttbr1;
 
     if (!state)
         return -1;
-
 #if !defined(__arm__)
-    /* The register snapshot is privileged ARMv7 code. Keep the pure selector
-     * host-testable without pretending host registers represent an ARM MMU. */
-    (void)ttbcr;
-    (void)sctlr;
-    (void)dacr;
-    (void)ttbr0;
-    (void)ttbr1;
+    (void)ttbcr; (void)sctlr; (void)dacr; (void)ttbr0; (void)ttbr1;
     return -1;
 #else
-    /* ARMv7-A CP15 c2: read TTBCR before selecting the TTBR access
-     * encoding. Short-descriptor TTBRs are 32-bit CP15 registers (MRC);
-     * LPAE exposes 64-bit TTBRs (MRRC) so PA[39:32] is not lost. */
-    __asm__ volatile("mrc p15, 0, %0, c1, c0, 0"
-                     : "=r"(sctlr) : : "memory");
-    __asm__ volatile("mrc p15, 0, %0, c3, c0, 0"
-                     : "=r"(dacr) : : "memory");
-    __asm__ volatile("mrc p15, 0, %0, c2, c0, 2"
-                     : "=r"(ttbcr) : : "memory");
-
+    __asm__ volatile("mrc p15, 0, %0, c1, c0, 0" : "=r"(sctlr) : : "memory");
+    __asm__ volatile("mrc p15, 0, %0, c3, c0, 0" : "=r"(dacr) : : "memory");
+    __asm__ volatile("mrc p15, 0, %0, c2, c0, 2" : "=r"(ttbcr) : : "memory");
     if (ttbcr & ARM32_TTBCR_EAE) {
-        __asm__ volatile("mrrc p15, 0, %Q0, %R0, c2"
-                         : "=r"(ttbr0) : : "memory");
-        __asm__ volatile("mrrc p15, 1, %Q0, %R0, c2"
-                         : "=r"(ttbr1) : : "memory");
+        __asm__ volatile("mrrc p15, 0, %Q0, %R0, c2" : "=r"(ttbr0) : : "memory");
+        __asm__ volatile("mrrc p15, 1, %Q0, %R0, c2" : "=r"(ttbr1) : : "memory");
     } else {
-        uint32_t short_ttbr0;
-        uint32_t short_ttbr1;
-
-        __asm__ volatile("mrc p15, 0, %0, c2, c0, 0"
-                         : "=r"(short_ttbr0) : : "memory");
-        __asm__ volatile("mrc p15, 0, %0, c2, c0, 1"
-                         : "=r"(short_ttbr1) : : "memory");
-        ttbr0 = short_ttbr0;
-        ttbr1 = short_ttbr1;
+        uint32_t t0, t1;
+        __asm__ volatile("mrc p15, 0, %0, c2, c0, 0" : "=r"(t0) : : "memory");
+        __asm__ volatile("mrc p15, 0, %0, c2, c0, 1" : "=r"(t1) : : "memory");
+        ttbr0 = t0;
+        ttbr1 = t1;
     }
-
     state->ttbcr = ttbcr;
     state->sctlr = sctlr;
     state->dacr = dacr;
@@ -66,9 +44,72 @@ int arm32_read_mmu_state(struct arm32_mmu_state *state)
 
 int arm32_mmu_is_enabled(const struct arm32_mmu_state *state)
 {
-    if (!state)
-        return 0;
-    return (state->sctlr & 1u) != 0;
+    return state && (state->sctlr & 1u) != 0u;
+}
+
+static int arm32_select_lpae_root(const struct arm32_mmu_state *state,
+                                  uint32_t va, struct arm32_mmu_root *root)
+{
+    uint32_t t0 = state->ttbcr & ARM32_TTBCR_T0SZ_MASK;
+    uint32_t t1 = (state->ttbcr & ARM32_TTBCR_T1SZ_MASK) >> 16;
+    uint32_t txsz;
+    uint64_t low_end = 0;
+    uint64_t high_start = 0;
+    uint64_t region_size;
+    uint64_t raw;
+    uint32_t x;
+
+    if (t0 > 7u || t1 > 7u)
+        return -1;
+
+    if (t0 == 0u && t1 == 0u) {
+        txsz = 0u;
+        raw = state->ttbr0;
+        root->from_ttbr1 = 0u;
+        root->va_base = 0u;
+    } else {
+        if (t0 != 0u)
+            low_end = 1ull << (32u - t0);
+        if (t1 != 0u) {
+            region_size = 1ull << (32u - t1);
+            high_start = (1ull << 32) - region_size;
+        }
+
+        if (t0 != 0u && (uint64_t)va < low_end) {
+            txsz = t0;
+            raw = state->ttbr0;
+            root->from_ttbr1 = 0u;
+            root->va_base = 0u;
+        } else if (t1 != 0u && (uint64_t)va >= high_start) {
+            txsz = t1;
+            raw = state->ttbr1;
+            root->from_ttbr1 = 1u;
+            root->va_base = (uint32_t)high_start;
+        } else if (t0 == 0u && t1 != 0u) {
+            txsz = 0u;
+            raw = state->ttbr0;
+            root->from_ttbr1 = 0u;
+            root->va_base = 0u;
+        } else if (t0 != 0u && t1 == 0u) {
+            txsz = 0u;
+            raw = state->ttbr1;
+            root->from_ttbr1 = 1u;
+            root->va_base = 0u;
+        } else {
+            return -2;
+        }
+    }
+
+    /* ARM ARM B4-1723: x=5-TxSZ for TxSZ<=1, else x=14-TxSZ. */
+    x = txsz > 1u ? 14u - txsz : 5u - txsz;
+    root->alignment = 1u << x;
+    root->table_size = root->alignment;
+    root->pa = raw & 0x000000ffffffffffull &
+               ~((uint64_t)root->alignment - 1ull);
+    root->format = ARM32_TRANSLATION_LPAE;
+    root->start_level = txsz >= 2u ? 2u : 1u;
+    root->txsz = (uint8_t)txsz;
+    return 0;
 }
 
 int arm32_select_mmu_root(const struct arm32_mmu_state *state,
@@ -78,33 +119,27 @@ int arm32_select_mmu_root(const struct arm32_mmu_state *state,
     uint64_t alignment_mask;
     uint8_t use_ttbr1;
 
-    if (!state || !root || state->n > 7u)
+    if (!state || !root)
         return -1;
-    if (state->format != ARM32_TRANSLATION_SHORT_DESC &&
-        state->format != ARM32_TRANSLATION_LPAE)
-        return -1;
-
-    /* LPAE uses T0SZ/T1SZ address-size fields and a different root-table
-     * layout. Until the walker supports truncated L1 roots and the full
-     * TTBR1 split, refuse to guess which root applies. */
     if (state->format == ARM32_TRANSLATION_LPAE)
-        return -2;
+        return arm32_select_lpae_root(state, va, root);
+    if (state->format != ARM32_TRANSLATION_SHORT_DESC || state->n > 7u)
+        return -1;
 
-    /* In short-descriptor mode TTBCR.N partitions the 32-bit VA space.
-     * N=0 means TTBR0 covers the complete VA space and TTBR1 is not used. */
     use_ttbr1 = state->n != 0u &&
                 (va >> (32u - state->n)) != 0u;
     raw = use_ttbr1 ? state->ttbr1 : state->ttbr0;
-
-    if (state->format == ARM32_TRANSLATION_SHORT_DESC) {
-        /* TTBR1 is always 16 KiB aligned. TTBR0 alignment shrinks with N. */
-        unsigned int align_shift = use_ttbr1 ? 14u : (14u - state->n);
-        alignment_mask = ~((1ull << align_shift) - 1ull);
+    {
+        unsigned int shift = use_ttbr1 ? 14u : (14u - state->n);
+        alignment_mask = ~((1ull << shift) - 1ull);
         root->pa = raw & alignment_mask & 0xffffffffull;
+        root->alignment = 1u << shift;
+        root->table_size = root->alignment;
+        root->va_base = 0u;
+        root->start_level = 1u;
+        root->txsz = state->n;
     }
-
-    root->format = state->format;
+    root->format = ARM32_TRANSLATION_SHORT_DESC;
     root->from_ttbr1 = use_ttbr1;
-    /* Physical address zero is valid for a translation-table base. */
     return 0;
 }
