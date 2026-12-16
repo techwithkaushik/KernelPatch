@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <limits.h>
 #include <string.h>
 #include <zlib.h>
 #include <sys/stat.h>
@@ -555,7 +556,7 @@ int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t 
 
 int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, uint32_t *out_size, int *method_out)
 {
-    if (!data || !out_data || !out_size || size < 4 || size > (size_t)INT32_MAX)
+    if (!data || !out_data || !out_size || size < sizeof(compress_head) || size > (size_t)INT32_MAX)
         return -1;
     *out_data = NULL;
     *out_size = 0;
