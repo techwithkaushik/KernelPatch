@@ -1352,23 +1352,29 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         final_k_buf = raw_k_buf;
         final_k_size = raw_k_size;
 
-        if (method == 1) {
-            tools_logi("Compressing new kernel with GZIP...\n");
-            if (compress_gzip(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size) == 0) {
-                final_k_buf = compressed_buf;
+        if (method == 1 || method == 2 || method == 3) {
+            int compress_rc = -1;
+            if (method == 1) {
+                tools_logi("Compressing new kernel with GZIP...\n");
+                compress_rc = compress_gzip(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size);
+            } else if (method == 2) {
+                tools_logi("Compressing new kernel with LZ4...\n");
+                compress_rc = compress_lz4(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head);
+            } else {
+                tools_logi("Compressing new kernel with LZ4 Legacy...\n");
+                compress_rc = compress_lz4_le(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head);
             }
-        }
-        if (method == 2) {
-            tools_logi("Compressing new kernel with LZ4...\n");
-            if (compress_lz4(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head) == 0) {
-                final_k_buf = compressed_buf;
+            if (compress_rc != 0 || !compressed_buf || final_k_size == 0) {
+                tools_loge("Failed to recompress kernel using original compression format (method %d, error %d)\n",
+                           method, compress_rc);
+                free(compressed_buf);
+                if (extracted_dtb) free(extracted_dtb);
+                fclose(f_orig);
+                bootsign_free(sign_mat);
+                avbsign_free_key(avb_key);
+                return -1;
             }
-        }
-        if (method == 3) {
-            tools_logi("Compressing new kernel with LZ4 Legacy...\n");
-            if (compress_lz4_le(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head) == 0) {
-                final_k_buf = compressed_buf;
-            }
+            final_k_buf = compressed_buf;
         }
         if (method == 4) {
             tools_logi(" Kernel uses zstd, we have not supported it yet, please report to dev\n");
