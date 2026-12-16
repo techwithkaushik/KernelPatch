@@ -40,6 +40,7 @@ echo "repo=$ROOT"
 echo "compiler=$($CC --version 2>/dev/null | head -n 1)"
 echo "mode=host tests + optional cross-tool checks; no flashing"
 
+# Execute the bounded copy plan against host memory; no physical mapping or device writes.
 run_c_test setup_prepare \
     -I"$ROOT/kernel/include" -I"$ROOT/kernel/base" -I"$ROOT/kernel" \
     "$ROOT/kernel/arch/arm/setup_prepare.c" \
