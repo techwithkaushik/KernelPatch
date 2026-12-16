@@ -69,11 +69,12 @@ int kp_arm32_map_backup_size(uint64_t map_start, uint64_t map_end,
 int kp_arm32_build_map_memory_plan(const map_data_t *map,
                                    kp_arm32_map_memory_plan_t *plan)
 {
-    uint64_t old_start_pa, reserve_size, aligned_extra, rounded_extra;
-    uint64_t allocation_size, page_size;
+    uint64_t old_start_pa, old_start_end_pa, reserve_size;
+    uint64_t aligned_extra, rounded_extra, allocation_size, page_size;
 
     if (!map || !plan || map->page_shift != 12 || map->start_offset < 0 ||
-        map->start_size < 0 || map->start_img_size < 0 ||
+        map->start_size <= 0 || map->start_img_size <= 0 ||
+        map->start_size > map->start_img_size ||
         map->extra_size < 0 || map->alloc_size < 0)
         return -1;
 
@@ -82,6 +83,8 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
 
     if (kp_arm32_u64_add(map->kernel_pa, (uint64_t)map->start_offset,
                          &old_start_pa) ||
+        kp_arm32_u64_add(old_start_pa, (uint64_t)map->start_img_size,
+                         &old_start_end_pa) ||
         kp_arm32_u64_add((uint64_t)map->start_img_size,
                          (uint64_t)map->extra_size, &reserve_size) ||
         kp_arm32_u64_add((uint64_t)map->extra_size, page_size - 1,
@@ -95,6 +98,7 @@ int kp_arm32_build_map_memory_plan(const map_data_t *map,
                          &allocation_size))
         return -1;
 
+    (void)old_start_end_pa; /* Validated exclusive end of the reserved range. */
     plan->old_start_pa = old_start_pa;
     plan->reserve_size = reserve_size;
     plan->aligned_extra_size = aligned_extra;
