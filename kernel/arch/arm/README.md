@@ -129,3 +129,24 @@ A successful backend compile or APK build is not an acceptance criterion for
 bootability or root availability. Root-management features should be tested
 as normal, user-authorized functionality; this port does not implement
 security-check evasion or concealment from other apps.
+
+
+## ARMv7 shared MMIO and maintenance interfaces
+
+`CONFIG_ARM32` now has a dedicated branch in `kernel/include/io.h` using
+ordinary volatile byte/halfword/word/doubleword accesses. It deliberately does
+not use AArch64 `LDAR*` instructions; ordered accessors use the ARMv7 DMB
+definitions in `barrier.h`.
+
+`kernel/include/pgtable.h` has a separate ARM32 branch and does not inherit
+AArch64 TLBI mnemonics or descriptor bit definitions. Short-descriptor and
+LPAE descriptor formats remain separate. ARMv7 TLB maintenance is backed by
+`cache.S`: local `TLBIALL`, inner-shareable `TLBIALLIS`, and per-MVA
+inner-shareable invalidation. Range invalidation falls back to a full
+inner-shareable flush for ranges larger than 64 pages.
+
+`atomic_check.c` instantiates the MMIO, cache and TLB interfaces in the
+isolated backend compile target. This is compile coverage only; it is not a
+runtime validation of cache coherency, SMP shootdown behaviour, or device
+register semantics. A real kernel integration must verify that patched
+mappings are global or otherwise use the correct ASID for per-MVA invalidation.
