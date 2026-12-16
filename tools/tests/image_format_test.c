@@ -27,8 +27,8 @@ int main(void)
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
     assert(get_arm32_zimage_info(NULL, image, sizeof(image)) == -1);
 
-    /* A32 B +0x28 from PC=image+8 reaches the 0x30-byte entry. */
-    put_le32(image, 0xea00000au);
+    /* A32 B +8 from PC=image+0x28 reaches the code at 0x30. */
+    put_le32(image + 0x20, 0xea000002u);
     memcpy(image + 0x24, zimage_magic, sizeof(zimage_magic));
     assert(is_arm32_zimage(image, sizeof(image)));
     assert(is_arm32_zimage(image, 0x28));
@@ -40,7 +40,7 @@ int main(void)
     assert(info.start_address == 0x80008000u);
     assert(info.end_address == 0x80100000u);
     assert(info.linked_size == 0x000f8000u);
-    assert(info.entry_branch == 0xea00000au);
+    assert(info.entry_branch == 0xea000002u);
     assert(info.entry_offset == 0x30u);
 
     put_le32(image + 0x2c, 0x80008000u);
@@ -52,20 +52,24 @@ int main(void)
     assert(info.start_address == 0 && info.end_address == 0);
     assert(info.linked_size == 0 && info.entry_branch == 0 && info.entry_offset == 0);
     put_le32(image + 0x2c, 0x80100000u);
-    put_le32(image, 0xeafffffau); /* Branch target before header. */
+    put_le32(image + 0x20, 0xeafffffcu); /* Branch target before header. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0xfa00000au); /* BLX/unconditional extension, not A32 B. */
+    put_le32(image + 0x20, 0xfa000002u); /* BLX/unconditional extension, not A32 B. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0xeb00000au); /* BL: link bit must be clear. */
+    put_le32(image + 0x20, 0xeb000002u); /* BL: link bit must be clear. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0x0a00000au); /* Conditional B depends on undefined flags. */
+    put_le32(image + 0x20, 0x0a000002u); /* Conditional B depends on undefined flags. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0xea00000eu); /* Target is exactly one byte past the buffer. */
+    put_le32(image + 0x20, 0xea000006u); /* Target is exactly one byte past the buffer. */
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
-    put_le32(image, 0xea00000au);
     put_le32(image + 0x28, 0);
     put_le32(image + 0x2c, 0x80100000u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
+    assert(info.start_address == 0 && info.end_address == 0x80100000u);
+    put_le32(image + 0x28, 0x80008002u);
     assert(get_arm32_zimage_info(&info, image, sizeof(image)) == -1);
+    put_le32(image + 0x28, 0x80008000u);
+    assert(get_arm32_zimage_info(&info, image, sizeof(image)) == 0);
 
     image[0x27] ^= 0x01;
     assert(!is_arm32_zimage(image, sizeof(image)));
