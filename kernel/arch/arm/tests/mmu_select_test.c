@@ -29,6 +29,7 @@ static void test_short_descriptor_boundaries(void)
     assert(arm32_select_mmu_root(&s, 0xffffffffu, &r) == 0);
     assert(r.pa == 0x12344000ull);
     assert(r.from_ttbr1 == 0);
+    assert(r.va_start == 0u && r.va_end == (1ull << 32));
 
     /* N=1: the split is 0x80000000; TTBR0 alignment is 8 KiB. */
     s.n = 1;
@@ -36,6 +37,7 @@ static void test_short_descriptor_boundaries(void)
     assert(arm32_select_mmu_root(&s, 0x7fffffffu, &r) == 0);
     assert(r.pa == 0x12344000ull);
     assert(r.from_ttbr1 == 0);
+    assert(r.va_start == 0u && r.va_end == 0x80000000ull);
     assert(arm32_select_mmu_root(&s, 0x80000000u, &r) == 0);
     assert(r.pa == 0x23454000ull);
     assert(r.from_ttbr1 == 1);
@@ -95,6 +97,7 @@ static void test_lpae_root_selection(void)
     assert(r.from_ttbr1 == 0 && r.table_size == 32u);
     assert(arm32_select_mmu_root(&s, 0xc0000000u, &r) == 0);
     assert(r.from_ttbr1 == 1 && r.va_base == 0xc0000000u);
+    assert(r.va_start == 0xc0000000ull && r.va_end == (1ull << 32));
     assert(r.table_size == 4096u && r.alignment == 4096u);
     assert(r.start_level == 2u && r.txsz == 2u);
 
