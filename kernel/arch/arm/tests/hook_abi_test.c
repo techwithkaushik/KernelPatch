@@ -3,11 +3,24 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "hook_abi.h"
+#include "hook_dispatch.h"
 
 int main(void)
 {
+    kp_arm32_hook_chain_t chain = {0};
+    kp_arm32_fp_hook_chain_t fp_chain = {0};
     kp_arm32_hook_frame_t frame = {0};
     kp_arm32_hook_fargs12_t args = {0};
+
+    assert(kp_arm32_hook_dispatch_before(&chain, &frame) == 0);
+    assert(kp_arm32_hook_dispatch_after(&chain, &frame) == 0);
+    assert(kp_arm32_fp_hook_dispatch_before(&fp_chain, &frame) == 0);
+    assert(kp_arm32_fp_hook_dispatch_after(&fp_chain, &frame) == 0);
+
+    chain.max_items = UINT32_MAX;
+    fp_chain.max_items = UINT32_MAX;
+    assert(kp_arm32_hook_dispatch_before(&chain, &frame) == 0);
+    assert(kp_arm32_fp_hook_dispatch_after(&fp_chain, &frame) == 0);
 
     frame.args_r0_r3[KP_ARM32_HOOK_R0] = 0x11223344u;
     frame.args_r0_r3[KP_ARM32_HOOK_R3] = 0xaabbccddu;
