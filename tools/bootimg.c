@@ -1249,8 +1249,9 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         return -2;
     }
     long total_size = ftell(f_orig);
-    if (total_size < 0 || (uint64_t)total_size > (uint64_t)LONG_MAX) {
-        tools_loge("Original boot image size is invalid or unsupported.\n");
+    if (total_size < 0 || (uint64_t)total_size > (uint64_t)INT32_MAX ||
+        (uint64_t)total_size > (uint64_t)LONG_MAX) {
+        tools_loge("Original boot image size is invalid or exceeds 32-bit repack limits.\n");
         fclose(f_orig);
         bootsign_free(sign_mat);
         avbsign_free_key(avb_key);
