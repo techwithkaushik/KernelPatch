@@ -39,19 +39,53 @@ int32_t relo_branch_func(const char *img, int32_t func_offset)
 
 void read_file_align(const char *path, char **con, int *out_len, int align)
 {
+    if (!path || !con || !out_len || align <= 0) {
+        tools_loge_exit("invalid read_file_align arguments\n");
+    }
+
     FILE *fp = fopen(path, "rb");
     if (!fp) tools_log_errno_exit("open file %s\n", path);
-    fseek(fp, 0, SEEK_END);
-    int len = (int)ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    int align_len = (int)align_ceil(len, align);
-    char *buf = (char *)malloc(align_len);
-    memset(buf + len, 0, align_len - len);
-    int readlen = fread(buf, 1, len, fp);
-    if (readlen != len) tools_log_errno_exit("read file %s\n", path);
+
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        tools_log_errno_exit("seek file %s\n", path);
+    }
+
+    long file_len = ftell(fp);
+    if (file_len < 0 || (uint64_t)file_len > (uint64_t)INT32_MAX) {
+        fclose(fp);
+        tools_loge_exit("file %s is too large or its size cannot be determined\n", path);
+    }
+
+    if (fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        tools_log_errno_exit("rewind file %s\n", path);
+    }
+
+    int len = (int)file_len;
+    uint64_t aligned_len = align_ceil((uint64_t)len, (uint64_t)align);
+    if (aligned_len > (uint64_t)INT32_MAX || aligned_len > (uint64_t)SIZE_MAX) {
+        fclose(fp);
+        tools_loge_exit("aligned file %s exceeds the supported buffer size\n", path);
+    }
+
+    char *buf = (char *)malloc((size_t)aligned_len);
+    if (!buf) {
+        fclose(fp);
+        tools_log_errno_exit("allocate buffer for %s\n", path);
+    }
+
+    size_t readlen = fread(buf, 1, (size_t)len, fp);
+    if (readlen != (size_t)len || ferror(fp)) {
+        free(buf);
+        fclose(fp);
+        tools_loge_exit("short or failed read from file %s\n", path);
+    }
     fclose(fp);
+
+    memset(buf + len, 0, (size_t)aligned_len - (size_t)len);
     *con = buf;
-    *out_len = align_len;
+    *out_len = (int)aligned_len;
 }
 
 void write_file(const char *path, const char *con, int len, bool append)
