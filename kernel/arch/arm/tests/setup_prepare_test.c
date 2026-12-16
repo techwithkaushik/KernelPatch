@@ -9,8 +9,36 @@
     fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #expr); return 1; \
 } } while (0)
 
+static void test_plan_outputs_clear_on_failure(void)
+{
+    map_data_t map;
+    kp_arm32_map_memory_plan_t map_plan = {
+        .old_start_pa = 1, .reserve_size = 2, .aligned_extra_size = 3,
+        .allocation_size = 4, .page_size = 5,
+    };
+    setup_preset_t setup;
+    kp_arm32_start_copy_plan_t copy_plan = {
+        .source_offset = 1, .destination_pa = 2, .copy_size = 3,
+    };
+
+    memset(&map, 0, sizeof(map));
+    map.page_shift = 11; /* Deliberately unsupported by this backend. */
+    assert(kp_arm32_build_map_memory_plan(&map, &map_plan) == -1);
+    assert(map_plan.old_start_pa == 0 && map_plan.reserve_size == 0 &&
+           map_plan.aligned_extra_size == 0 && map_plan.allocation_size == 0 &&
+           map_plan.page_size == 0);
+
+    memset(&setup, 0, sizeof(setup));
+    setup.start_offset = -1;
+    assert(kp_arm32_build_start_copy_plan(&setup, 0, 0, 0, 0,
+           &copy_plan) == -1);
+    assert(copy_plan.source_offset == 0 && copy_plan.destination_pa == 0 &&
+           copy_plan.copy_size == 0);
+}
+
 int main(void)
 {
+    test_plan_outputs_clear_on_failure();
     uint64_t out = 0;
     /* Preserve >32-bit LPAE physical addresses through offset arithmetic. */
     CHECK(kp_arm32_phys_addr(0x00000012F0000000ULL, 0x12345678ULL, &out) == 0);
