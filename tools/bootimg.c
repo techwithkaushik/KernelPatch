@@ -1340,6 +1340,9 @@ static int write_zero_bytes(FILE *fp, long count)
 
 static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *orig_algo_out)
 {
+    if (!path || !has_avb_out || !orig_algo_out)
+        return -1;
+
     *has_avb_out = 0;
     *orig_algo_out = AVB_ALGO_AUTO;
     FILE *fp = fopen(path, "rb");
@@ -1349,6 +1352,11 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
         return -1;
     }
     long total = ftell(fp);
+    if (total < 0) {
+        fclose(fp);
+        return -1;
+    }
+
     struct avb_footer ft;
     if (total >= (long)sizeof(ft) &&
         fseek(fp, total - (long)sizeof(ft), SEEK_SET) == 0 &&
@@ -1370,7 +1378,8 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
             *orig_algo_out = (avb_algo_t)a;
         }
     }
-    fclose(fp);
+    if (fclose(fp) != 0)
+        return -1;
     return 0;
 }
 
