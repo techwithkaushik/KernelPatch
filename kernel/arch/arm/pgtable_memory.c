@@ -27,3 +27,34 @@ int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
     *table_va = mapped;
     return 0;
 }
+
+int arm32_table_entry_address(void *table_va, uint32_t table_size,
+                              uint32_t index, uint32_t entry_size,
+                              void **entry_va)
+{
+    uintptr_t base;
+    uintptr_t offset;
+    uintptr_t address;
+    uint32_t count;
+
+    if (!table_va || !entry_va || table_size == 0u ||
+        (entry_size != 4u && entry_size != 8u) ||
+        (table_size % entry_size) != 0u)
+        return -1;
+
+    count = table_size / entry_size;
+    if (index >= count)
+        return -1;
+
+    base = (uintptr_t)table_va;
+    if ((base & ((uintptr_t)entry_size - 1u)) != 0u)
+        return -1;
+
+    offset = (uintptr_t)index * (uintptr_t)entry_size;
+    if (base > (~(uintptr_t)0) - offset)
+        return -1;
+
+    address = base + offset;
+    *entry_va = (void *)address;
+    return 0;
+}
