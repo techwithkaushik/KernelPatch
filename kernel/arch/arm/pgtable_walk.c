@@ -24,16 +24,20 @@ static inline uint64_t arm32_short_supersection_pa(uint32_t desc)
            (uint64_t)(desc & ARM32_SD_L1_SUPER_ADDR_MASK);
 }
 
-int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
-                               arm32_phys_to_virt_fn phys_to_virt,
-                               void *opaque, uint64_t *pa,
-                               uint32_t *leaf_desc)
+static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
+                                              uint32_t root_entries,
+                                              arm32_phys_to_virt_fn phys_to_virt,
+                                              void *opaque, uint64_t *pa,
+                                              uint32_t *leaf_desc)
 {
-    if (!root_va || !phys_to_virt || !pa)
+    if (!root_va || !phys_to_virt || !pa ||
+        root_entries == 0u || root_entries > 4096u ||
+        (root_entries & (root_entries - 1u)) != 0u)
         return ARM32_PGTABLE_INVALID;
 
+    uint32_t index = arm32_sd_l1_index(va) & (root_entries - 1u);
     const volatile uint32_t *l1 = (const volatile uint32_t *)root_va;
-    uint32_t d1 = l1[arm32_sd_l1_index(va)];
+    uint32_t d1 = l1[index];
     uint32_t type1 = d1 & ARM32_SD_L1_TYPE_MASK;
 
     if (type1 == ARM32_SD_L1_SECTION) {
@@ -76,6 +80,39 @@ int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
     return ARM32_PGTABLE_OK;
 }
 
+int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
+                               arm32_phys_to_virt_fn phys_to_virt,
+                               void *opaque, uint64_t *pa,
+                               uint32_t *leaf_desc)
+{
+    return arm32_short_desc_translate_entries(root_va, va, 4096u,
+                                              phys_to_virt, opaque, pa,
+                                              leaf_desc);
+}
+
+int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
+                                        uintptr_t root_va, uint32_t va,
+                                        arm32_phys_to_virt_fn phys_to_virt,
+                                        void *opaque, uint64_t *pa,
+                                        uint32_t *leaf_desc)
+{
+    if (!root || root->format != ARM32_TRANSLATION_SHORT_DESC ||
+        root->start_level != 1u || root->table_size < 4u ||
+        (root->table_size & 3u) != 0u || root->alignment == 0u ||
+        (root->alignment & (root->alignment - 1u)) != 0u ||
+        ((uintptr_t)root_va & ((uintptr_t)root->alignment - 1u)) != 0u ||
+        root->txsz > 7u)
+        return ARM32_PGTABLE_INVALID;
+
+    if (root->table_size != root->alignment)
+        return ARM32_PGTABLE_INVALID;
+
+    return arm32_short_desc_translate_entries(root_va, va,
+                                              root->table_size / 4u,
+                                              phys_to_virt, opaque, pa,
+                                              leaf_desc);
+}
+
 int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
                                    uintptr_t root_va, uint32_t va,
                                    arm32_phys_to_virt_fn phys_to_virt,
@@ -93,6 +130,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
         root->format != ARM32_TRANSLATION_LPAE ||
         (root->start_level != 1u && root->start_level != 2u) ||
         root->table_size < 8u || (root->table_size & 7u) != 0u ||
+        root->table_size != root->alignment || root->txsz > 7u ||
+        root->start_level != (root->txsz >= 2u ? 2u : 1u) ||
         root->alignment == 0u ||
         (root->alignment & (root->alignment - 1u)) != 0u ||
         ((uintptr_t)root_va & ((uintptr_t)root->alignment - 1u)) != 0u)
@@ -131,6 +170,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     if (level == 2u) {
         uint32_t index = ((root_at_level2 ? relative_va : va) >>
                           ARM32_LPAE_L2_SHIFT) & ARM32_LPAE_INDEX_MASK;
+        if (root_at_level2 && index >= entries)
+            return ARM32_PGTABLE_INVALID;
         desc = table[index];
         if (!arm32_lpae_desc_valid(desc))
             return ARM32_PGTABLE_UNMAPPED;
