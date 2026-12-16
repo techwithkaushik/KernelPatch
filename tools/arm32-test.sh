@@ -77,6 +77,9 @@ run_c_test hook_patch -I"$ROOT/kernel/arch/arm" \
     "$ROOT/kernel/arch/arm/hook_patch.c" \
     "$ROOT/kernel/arch/arm/tests/hook_patch_test.c"
 
+run_c_test hook_abi -I"$ROOT/kernel/arch/arm" \
+    "$ROOT/kernel/arch/arm/tests/hook_abi_test.c"
+
 # Keep only the two parser functions under test; other image.c entry points
 # belong to the ARM64 patcher and are discarded by --gc-sections.
 if "$CC" -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
