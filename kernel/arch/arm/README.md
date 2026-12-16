@@ -12,7 +12,7 @@ uses the common interfaces under `kernel/include`.
 - `pgtable.h`: ARMv7 short-descriptor and 4 KiB-granule LPAE descriptor definitions and index helpers.
 - `pgtable_walk.c`: read-only VA-to-PA walkers for short-descriptor sections/supersections/coarse tables and LPAE block/table/page walks. Failure paths clear result outputs; the walker never allocates or edits page tables.
 - `mmu.c` / `mmu.h`: privileged TTBCR/TTBR0/TTBR1 snapshot and short-descriptor/LPAE root selection, including T0SZ/T1SZ windows and reduced root tables. The selected-root walkers remain read-only and require a caller-supplied, bounds-aware physical-to-virtual resolver.
-- `insn.c` / `insn.h`: conservative A32 B/BL and Thumb-1 B/conditional-B decoding; unsupported PC-relative instructions are rejected.
+- `insn.c` / `insn.h`: conservative A32 B/BL, Thumb-1 B/conditional-B, and Thumb-2 B.W/B<cond>.W decoding; unsupported PC-relative instructions are rejected.
 - `insn_reloc.c`: bounded single-branch and multi-instruction relocation for A32 B/BL, Thumb-1 B/conditional-B, and Thumb-2 B.W/B<cond>.W. It preserves instruction sizes and remaps internal branches only to decoded instruction boundaries. Thumb BL/BLX, other Thumb-2 PC-relative forms, A32 PC-relative data accesses, and unrecognized encodings remain rejected.
   Relocated blocks and trampolines are staged privately and copied to caller buffers only after complete success; output lengths are cleared on failure.
 - `hook_patch.c`: A32 and Thumb absolute entry patch encoders plus a bounded trampoline byte builder. The builder relocates a caller-supplied whole-instruction span and appends an absolute jump back to the first untouched instruction. It emits no veneers or expanded instructions.
@@ -30,14 +30,17 @@ memory, or install mappings.
 
 ## Not yet integrated
 
-The relocator supports only a narrow A32/Thumb-1 instruction subset. Thumb-2
-wide branches, BLX immediate, literal loads, ADR, and other PC-relative forms
-are rejected. The trampoline builder does not select the stolen span, allocate
-executable memory, install text patches, synchronize other CPUs, or maintain
-cache/TLB state. It is not yet connected to shared `hook()` / `hook_wrap()`.
+The relocator supports a bounded subset: A32 B/BL, Thumb-1 B/conditional-B,
+and Thumb-2 B.W/B<cond>.W. BLX immediate, Thumb BL, literal loads, ADR,
+other PC-relative forms, and unrecognized encodings are rejected. The
+trampoline builder does not select the stolen span, allocate executable memory,
+install text patches, synchronize other CPUs, or maintain cache/TLB state. It
+is not yet connected to shared `hook()` / `hook_wrap()`.
 AAPCS32 transit stubs, function-pointer hooks, safe text patching, ARMv7
 bootstrap/linker integration, runtime page-table mapping, and KPM/tool ABI
-support remain outstanding. CI smoke tests do not mean an ARM32 `kpimg` can
+support remain outstanding. `setup1.S` currently provides only bounded byte
+copy primitives; it is included in the isolated backend compile check, not in
+the production payload entry path. CI smoke tests do not mean an ARM32 `kpimg` can
 be built or booted.
 
 ## Isolated backend compile check
