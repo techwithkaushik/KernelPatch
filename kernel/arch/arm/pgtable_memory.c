@@ -8,6 +8,7 @@ int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
 {
     uint64_t end;
     void *mapped;
+    uintptr_t mapped_base;
 
     if (!table_va || !phys_to_virt || table_size == 0u ||
         alignment == 0u || (alignment & (alignment - 1u)) != 0u ||
@@ -22,6 +23,11 @@ int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
 
     mapped = phys_to_virt(table_pa, table_size, context);
     if (!mapped)
+        return -1;
+
+    mapped_base = (uintptr_t)mapped;
+    if ((mapped_base & ((uintptr_t)alignment - 1u)) != 0u ||
+        mapped_base > (~(uintptr_t)0) - (uintptr_t)table_size)
         return -1;
 
     *table_va = mapped;
