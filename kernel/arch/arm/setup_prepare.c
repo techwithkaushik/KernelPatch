@@ -141,6 +141,14 @@ static void kp_arm32_copy_bytes(void *destination, const void *source,
         dst[i] = src[i];
 }
 
+/* Clear staged output without relying on libc before runtime setup. */
+static void kp_arm32_zero_bytes(void *destination, uint64_t size)
+{
+    volatile uint8_t *dst = (volatile uint8_t *)destination;
+    for (uint64_t i = 0; i < size; ++i)
+        dst[i] = 0;
+}
+
 int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     const setup_preset_t *setup,
                                     start_preset_t *start,
@@ -161,12 +169,20 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
         return -1;
 
     /*
+     * Treat start/map as output structures. Clear them before validation so
+     * a rejected preset cannot leave stale metadata from an earlier attempt.
+     */
+    kp_arm32_zero_bytes(start, sizeof(*start));
+    kp_arm32_zero_bytes(map, sizeof(*map));
+
+    /*
      * These fields are signed in the shared on-disk ABI. Reject negative
      * sizes before widening them to uint64_t, and keep values representable
      * when they are written back to int64_t fields.
      */
     if (setup->page_shift != 12 || setup->map_max_size < 0 ||
         setup->extra_size < 0 || setup->kernel_size < 0 ||
+        setup->kallsyms_lookup_name_offset < 0 ||
         setup->start_offset < 0 || setup->map_offset < 0 ||
         setup->paging_init_offset < 0 || setup->sprintf_offset < 0 ||
         setup->symbol_lookup_anchor_offset < 0 ||
