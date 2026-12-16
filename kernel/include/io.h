@@ -58,6 +58,52 @@ static inline u64 __raw_readq(const volatile void __iomem *addr)
     return *(volatile u64 *)addr;
 }
 
+#elif defined(CONFIG_ARM32)
+/*
+ * ARMv7-A has ordinary byte/halfword/word loads and stores, but no
+ * acquire-load (LDAR*) instructions. Ordering is supplied by __iormb() /
+ * __iowmb() below, so raw accesses must remain plain volatile operations.
+ */
+static inline void __raw_writeb(u8 val, volatile void __iomem *addr)
+{
+    *(volatile u8 *)addr = val;
+}
+
+static inline void __raw_writew(u16 val, volatile void __iomem *addr)
+{
+    *(volatile u16 *)addr = val;
+}
+
+static inline void __raw_writel(u32 val, volatile void __iomem *addr)
+{
+    *(volatile u32 *)addr = val;
+}
+
+static inline void __raw_writeq(u64 val, volatile void __iomem *addr)
+{
+    *(volatile u64 *)addr = val;
+}
+
+static inline u8 __raw_readb(const volatile void __iomem *addr)
+{
+    return *(const volatile u8 *)addr;
+}
+
+static inline u16 __raw_readw(const volatile void __iomem *addr)
+{
+    return *(const volatile u16 *)addr;
+}
+
+static inline u32 __raw_readl(const volatile void __iomem *addr)
+{
+    return *(const volatile u32 *)addr;
+}
+
+static inline u64 __raw_readq(const volatile void __iomem *addr)
+{
+    return *(const volatile u64 *)addr;
+}
+
 #else /* ARM64 */
 static inline void __raw_writeb(u8 val, volatile void __iomem *addr)
 {
