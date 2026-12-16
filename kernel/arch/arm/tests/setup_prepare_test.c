@@ -300,6 +300,23 @@ int main(void)
         CHECK(start.kernel_pa == 0 && map.kernel_pa == 0 &&
               map.paging_init_backup == 0);
 
+        /* The relocated start image plus extra bytes must fit kernel_size. */
+        setup.kernel_size = 0x008f41ff;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0x00000012F0000000ULL,
+                  0x900000ULL, 0x810000ULL, 0x830000ULL, 0x800000ULL,
+                  &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+        setup.kernel_size = 0x22000000;
+
+        /* Reject a physical kernel image whose exclusive end wraps uint64_t. */
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map,
+                  0xffffffffffffffffULL - 0x22000000ULL + 1ULL,
+                  0x900000ULL, 0x810000ULL, 0x830000ULL, 0x800000ULL,
+                  &paging_init_instruction, backup, 32, sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+
         /* A rejected second staging attempt must not expose stale outputs. */
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
