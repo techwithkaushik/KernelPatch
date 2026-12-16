@@ -8,6 +8,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <zlib.h>
 
 #include "order.h"
 #include "common.h"
@@ -32,14 +33,65 @@ static uint32_t read_le32_unaligned(const char *p)
            ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
-kernel_arch_t detect_kernel_arch(const char *img, int32_t imglen)
+static kernel_arch_t detect_kernel_arch_header(const unsigned char *img, size_t len)
 {
     static const unsigned char arm64_magic[4] = { 0x41, 0x52, 0x4d, 0x64 };
-    if (!img || imglen < 0) return KERNEL_ARCH_UNKNOWN;
-    if (is_arm32_zimage(img, imglen)) return KERNEL_ARCH_ARM32;
-    /* Linux arm64 Image header magic is at byte offset 0x38. */
-    if (imglen >= 0x3c && memcmp(img + 0x38, arm64_magic, sizeof(arm64_magic)) == 0)
+    if (!img) return KERNEL_ARCH_UNKNOWN;
+    if (len >= ARM32_ZIMAGE_MAGIC_OFFSET + 4 &&
+        memcmp(img + ARM32_ZIMAGE_MAGIC_OFFSET, "\\x18\\x28\\x6f\\x01", 4) == 0)
+        return KERNEL_ARCH_ARM32;
+    if (len >= 0x3c && memcmp(img + 0x38, arm64_magic, sizeof(arm64_magic)) == 0)
         return KERNEL_ARCH_ARM64;
+    return KERNEL_ARCH_UNKNOWN;
+}
+
+/* Validate a complete gzip stream while retaining only its first 64 bytes. */
+static kernel_arch_t detect_gzip_kernel_arch(const unsigned char *img, size_t len)
+{
+    z_stream zs;
+    unsigned char out[16384];
+    unsigned char header[64];
+    size_t header_len = 0;
+    int zr;
+    memset(&zs, 0, sizeof(zs));
+    if (inflateInit2(&zs, 15 + 16) != Z_OK) return KERNEL_ARCH_UNKNOWN;
+    zs.next_in = (Bytef *)img;
+    zs.avail_in = (uInt)len;
+    do {
+        zs.next_out = out;
+        zs.avail_out = sizeof(out);
+        zr = inflate(&zs, Z_NO_FLUSH);
+        size_t produced = sizeof(out) - zs.avail_out;
+        if (header_len < sizeof(header) && produced) {
+            size_t take = sizeof(header) - header_len;
+            if (take > produced) take = produced;
+            memcpy(header + header_len, out, take);
+            header_len += take;
+        }
+        if (zr != Z_OK && zr != Z_STREAM_END) {
+            inflateEnd(&zs);
+            return KERNEL_ARCH_UNKNOWN;
+        }
+        if (zr == Z_OK && produced == 0 && zs.avail_in == 0) {
+            inflateEnd(&zs);
+            return KERNEL_ARCH_UNKNOWN; /* truncated stream */
+        }
+    } while (zr != Z_STREAM_END);
+    /* Reject trailing bytes/multiple members rather than guessing at framing. */
+    int clean_end = zs.avail_in == 0;
+    inflateEnd(&zs);
+    if (!clean_end) return KERNEL_ARCH_UNKNOWN;
+    return detect_kernel_arch_header(header, header_len);
+}
+
+kernel_arch_t detect_kernel_arch(const char *img, int32_t imglen)
+{
+    const unsigned char *bytes = (const unsigned char *)img;
+    if (!img || imglen <= 0) return KERNEL_ARCH_UNKNOWN;
+    kernel_arch_t raw = detect_kernel_arch_header(bytes, (size_t)imglen);
+    if (raw != KERNEL_ARCH_UNKNOWN) return raw;
+    if (imglen >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
+        return detect_gzip_kernel_arch(bytes, (size_t)imglen);
     return KERNEL_ARCH_UNKNOWN;
 }
 
