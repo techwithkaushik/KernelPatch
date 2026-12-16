@@ -3,7 +3,7 @@
 
 int arm32_resolve_table_memory(uint64_t table_pa, uint32_t table_size,
                                uint32_t alignment,
-                               arm32_phys_to_virt_fn phys_to_virt,
+                               arm32_table_map_fn phys_to_virt,
                                void *context, void **table_va)
 {
     uint64_t end;
@@ -62,5 +62,22 @@ int arm32_table_entry_address(void *table_va, uint32_t table_size,
 
     address = base + offset;
     *entry_va = (void *)address;
+    return 0;
+}
+
+int arm32_table_resolve_for_walk(uint64_t pa, uint32_t size,
+                                 uint32_t alignment, uintptr_t *va,
+                                 void *opaque)
+{
+    struct arm32_table_resolver_context *resolver =
+        (struct arm32_table_resolver_context *)opaque;
+    void *mapped = 0;
+
+    if (!resolver || !resolver->map || !va ||
+        arm32_resolve_table_memory(pa, size, alignment, resolver->map,
+                                   resolver->context, &mapped) != 0)
+        return -1;
+
+    *va = (uintptr_t)mapped;
     return 0;
 }
