@@ -16,6 +16,7 @@ uses the common interfaces under `kernel/include`.
 - `insn_reloc.c`: bounded single-branch and multi-instruction relocation for A32 B/BL, Thumb-1 B/conditional-B, and Thumb-2 B.W/B<cond>.W. It preserves instruction sizes and remaps internal branches only to decoded instruction boundaries. Thumb BL/BLX, other Thumb-2 PC-relative forms, A32 PC-relative data accesses, and unrecognized encodings remain rejected.
   Relocated blocks and trampolines are staged privately and copied to caller buffers only after complete success; output lengths are cleared on failure.
 - `hook_patch.c`: A32 and Thumb absolute entry patch encoders plus a bounded trampoline byte builder. The builder relocates a caller-supplied whole-instruction span and appends an absolute jump back to the first untouched instruction. It emits no veneers or expanded instructions.
+- `hook_abi.h`: fixed-width AAPCS32 hook-frame and chain metadata layout, with compile-time size/offset assertions and a host regression test. This is a data-layout contract only; it does not implement transit assembly or enable the shared hook API.
 
 The public cache and memory-barrier headers select ARMv7 sequences only when
 `CONFIG_ARM32` is defined. The ARM64 branches are retained unchanged.
@@ -36,7 +37,7 @@ other PC-relative forms, and unrecognized encodings are rejected. The
 trampoline builder does not select the stolen span, allocate executable memory,
 install text patches, synchronize other CPUs, or maintain cache/TLB state. It
 is not yet connected to shared `hook()` / `hook_wrap()`.
-AAPCS32 transit stubs, function-pointer hooks, safe text patching, ARMv7
+AAPCS32 transit stubs and dispatch, function-pointer hook operations, safe text patching, ARMv7
 bootstrap/linker integration, runtime page-table mapping, and KPM/tool ABI
 support remain outstanding. In particular, `kernel/include/hook.h` currently
 rejects `CONFIG_ARM32`: its non-x86 branch describes the AArch64 x16 transit
