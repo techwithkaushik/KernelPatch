@@ -2404,6 +2404,7 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
     free(compressed);
     if (rc) {
         tools_loge("decompress kernel failed\n");
+        set_log_enable(false);
         return -4;
     }
 
@@ -2415,6 +2416,8 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
     free(raw);
     if (rc) {
         tools_loge("patch kernel failed\n");
+        free(patched);
+        set_log_enable(false);
         return -5;
     }
 
