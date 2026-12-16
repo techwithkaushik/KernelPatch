@@ -298,3 +298,56 @@ int kp_arm32_build_start_copy_plan(const setup_preset_t *setup,
     plan->copy_size = copy_size;
     return 0;
 }
+
+/*
+ * Execute the relocation only after the caller has mapped the source image
+ * and destination physical range. All bounds and pointer-wrap checks happen
+ * before the first store. Volatile byte accesses keep this freestanding and
+ * avoid compiler-generated memcpy calls into an unavailable runtime.
+ */
+int kp_arm32_execute_start_copy(const kp_arm32_start_copy_plan_t *plan,
+                                const void *image_base, uint64_t image_size,
+                                void *destination, uint64_t destination_size)
+{
+    uintptr_t source_address, destination_address;
+    uint64_t source_end, destination_end;
+    const volatile uint8_t *source;
+    volatile uint8_t *dest;
+
+    if (!plan || !image_base || !destination || plan->copy_size == 0 ||
+        plan->source_offset > image_size ||
+        kp_arm32_u64_add(plan->source_offset, plan->copy_size, &source_end) ||
+        source_end > image_size || plan->copy_size > destination_size ||
+        plan->copy_size > (uint64_t)(uintptr_t)~(uintptr_t)0)
+        return -1;
+
+    source_address = (uintptr_t)image_base;
+    destination_address = (uintptr_t)destination;
+    if (plan->source_offset > (uint64_t)((uintptr_t)~(uintptr_t)0) ||
+        source_address > (uintptr_t)~(uintptr_t)0 - (uintptr_t)plan->source_offset)
+        return -1;
+    source_address += (uintptr_t)plan->source_offset;
+    if (source_address > (uintptr_t)~(uintptr_t)0 - (uintptr_t)plan->copy_size ||
+        destination_address > (uintptr_t)~(uintptr_t)0 - (uintptr_t)plan->copy_size)
+        return -1;
+    destination_end = (uint64_t)destination_address + plan->copy_size;
+    (void)destination_end;
+
+    source = (const volatile uint8_t *)source_address;
+    dest = (volatile uint8_t *)destination_address;
+
+    /* memmove direction is selected using validated, non-wrapping intervals. */
+    if (destination_address > source_address &&
+        destination_address - source_address < plan->copy_size) {
+        uint64_t i = plan->copy_size;
+        while (i != 0) {
+            --i;
+            dest[i] = source[i];
+        }
+    } else {
+        uint64_t i;
+        for (i = 0; i < plan->copy_size; ++i)
+            dest[i] = source[i];
+    }
+    return 0;
+}
