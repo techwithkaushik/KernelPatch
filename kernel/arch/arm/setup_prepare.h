@@ -81,6 +81,7 @@ int kp_arm32_prepare_start_metadata(const setup_header_t *header,
                                     uint64_t kp_start_offset,
                                     uint64_t kp_end_offset,
                                     uint64_t link_base,
+                                    const void *paging_init_instruction_source,
                                     const void *map_backup_source,
                                     uint64_t map_size,
                                     uint64_t map_backup_available);
