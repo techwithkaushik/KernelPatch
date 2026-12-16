@@ -784,47 +784,69 @@ int auto_depress(const uint8_t *data, size_t size, const char *out_path) {
     return 0;
 }
 
-int extract_kernel(const char *bootimg_path) {
-    FILE *fp = fopen(bootimg_path, "rb");
-    if (!fp) {
-        tools_logi("Error: Cannot open %s\n", bootimg_path);
-        return -1;
-    }
-    
-    struct boot_img_hdr hdr;
-    fread(&hdr, sizeof(hdr), 1, fp);
+/* Read a complete kernel segment without trusting unvalidated boot metadata. */
+static int read_boot_kernel_segment(const char *path, uint8_t **data_out, uint32_t *size_out)
+{
+    if (!path || !data_out || !size_out) return -1;
+    *data_out = NULL;
+    *size_out = 0;
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return -1;
 
-    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
-        tools_logi("Error: Invalid boot image magic.\n");
+    struct boot_img_hdr hdr;
+    if (fread(&hdr, 1, sizeof(hdr), fp) != sizeof(hdr) ||
+        memcmp(hdr.magic, "ANDROID!", 8) != 0) {
+        tools_loge("Invalid or truncated Android boot image header\n");
         fclose(fp);
         return -2;
     }
 
-    uint32_t page_size = hdr.page_size;
-    uint32_t kernel_offset = page_size; // Kernel starts after the first page
-    if (hdr.unused[0] >= 3) {
-        kernel_offset = 4096;
-    }
-    if (hdr.unused[0] > 10) {
-        kernel_offset = page_size;
-    }
-
-    tools_logi("Kernel size: %d,Header Version: %d, Offset: %d\n", hdr.kernel_size, hdr.unused[0], kernel_offset);
-
-    uint8_t *kernel_data = malloc(hdr.kernel_size);
-    if (!kernel_data) {
+    uint32_t page = hdr.page_size;
+    if (page < 512 || page > 65536 || (page & (page - 1)) || !hdr.kernel_size) {
+        tools_loge("Invalid boot image page size or empty kernel segment\n");
         fclose(fp);
-        return -3;
+        return -2;
     }
+    uint32_t offset = hdr.unused[0] >= 3 ? 4096 : page;
+    if (hdr.unused[0] > 10) offset = page;
+    if ((uint64_t)offset + hdr.kernel_size > (uint64_t)LONG_MAX) {
+        tools_loge("Kernel segment exceeds supported 32-bit file offsets\n");
+        fclose(fp);
+        return -2;
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return -1; }
+    long file_size = ftell(fp);
+    if (file_size < 0 || (uint64_t)offset + hdr.kernel_size > (uint64_t)file_size) {
+        tools_loge("Boot image kernel segment is truncated\n");
+        fclose(fp);
+        return -2;
+    }
+    if (fseek(fp, (long)offset, SEEK_SET) != 0) { fclose(fp); return -1; }
 
-    fseek(fp, kernel_offset, SEEK_SET);
-    fread(kernel_data, 1, hdr.kernel_size, fp);
-    fclose(fp);
+    uint8_t *data = malloc(hdr.kernel_size);
+    if (!data) { fclose(fp); return -3; }
+    if (fread(data, 1, hdr.kernel_size, fp) != hdr.kernel_size) {
+        free(data);
+        fclose(fp);
+        tools_loge("Short read from boot image kernel segment\n");
+        return -2;
+    }
+    if (fclose(fp) != 0) { free(data); return -1; }
+    *data_out = data;
+    *size_out = hdr.kernel_size;
+    tools_logi("Kernel size: %u, header version: %u, offset: %u\n",
+               hdr.kernel_size, hdr.unused[0], offset);
+    return 0;
+}
 
-    int res = auto_depress(kernel_data, hdr.kernel_size, "kernel");
-
+int extract_kernel(const char *bootimg_path) {
+    uint8_t *kernel_data = NULL;
+    uint32_t kernel_size = 0;
+    int rc = read_boot_kernel_segment(bootimg_path, &kernel_data, &kernel_size);
+    if (rc != 0) return rc;
+    rc = auto_depress(kernel_data, kernel_size, "kernel");
     free(kernel_data);
-    return res;
+    return rc;
 }
 
 int detect_compress_method(compress_head data) {
@@ -1984,46 +2006,18 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
         avbsign_free_key(probe_avb);
     }
 
-    // read the compressed kernel segment from the boot image
-    FILE *fp = fopen(bootimg_path, "rb");
-    if (!fp) {
-        tools_loge("Cannot open %s\n", bootimg_path);
-        return -1;
+    uint8_t *compressed = NULL;
+    uint32_t compressed_size = 0;
+    int rc = read_boot_kernel_segment(bootimg_path, &compressed, &compressed_size);
+    if (rc != 0) {
+        set_log_enable(false);
+        return rc;
     }
-
-    struct boot_img_hdr hdr;
-    fread(&hdr, sizeof(hdr), 1, fp);
-
-    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
-        tools_loge("Invalid boot image magic.\n");
-        fclose(fp);
-        return -2;
-    }
-
-    uint32_t page_size = hdr.page_size;
-    uint32_t kernel_offset = page_size; // Kernel starts after the first page
-    if (hdr.unused[0] >= 3) {
-        kernel_offset = 4096;
-    }
-    if (hdr.unused[0] > 10) {
-        kernel_offset = page_size;
-    }
-
-    tools_logi("Kernel size: %u, Header Version: %u, Offset: %u\n", hdr.kernel_size, hdr.unused[0], kernel_offset);
-
-    uint8_t *compressed = malloc(hdr.kernel_size);
-    if (!compressed) {
-        fclose(fp);
-        return -3;
-    }
-    fseek(fp, kernel_offset, SEEK_SET);
-    fread(compressed, 1, hdr.kernel_size, fp);
-    fclose(fp);
 
     // decompress the kernel into memory
     uint8_t *raw = NULL;
     uint32_t raw_size = 0;
-    int rc = auto_depress_to_mem(compressed, hdr.kernel_size, &raw, &raw_size, NULL);
+    int rc = auto_depress_to_mem(compressed, compressed_size, &raw, &raw_size, NULL);
     free(compressed);
     if (rc) {
         tools_loge("decompress kernel failed\n");
