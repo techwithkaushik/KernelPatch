@@ -180,7 +180,9 @@ static void test_lpae_selected_truncated_root(void)
                0xfe001234u, map_pa, 0, &pa, 0) == 0);
         assert(pa == 0x62001234ull);
         assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
-               0xfe200000u, map_pa, 0, &pa, 0) == -2);
+               0xfdffffffu, map_pa, 0, &pa, 0) == -1);
+        assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
+               0xfe200000u, map_pa, 0, &pa, 0) == -1);
     }
 }
 
