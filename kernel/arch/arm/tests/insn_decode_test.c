@@ -61,6 +61,12 @@ int main(void)
     assert(arm32_relocate_branch(0x1000, 0x3000, 0, 0, ARM32_INSN_ARM,
            NULL, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_INVALID);
     assert(relocated_len == 0);
+    assert(arm32_relocate_branch(0x1000, 0xfffffffcu, 0, 0, ARM32_INSN_ARM,
+           a32_b, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_INVALID);
+    assert(relocated_len == 0);
+    assert(arm32_relocate_branch(0x2000, 0xfffffffeu, 0, 0, ARM32_INSN_THUMB,
+           t16_b, relocated, sizeof(relocated), &relocated_len) == ARM32_INSN_INVALID);
+    assert(relocated_len == 0);
 
     /* Internal branch targets are remapped to the corresponding relocated
      * instruction, while ordinary instructions are copied byte-for-byte. */
