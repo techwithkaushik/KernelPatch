@@ -121,6 +121,14 @@ def main() -> int:
     else:
         print("PASS: ARM32 local and inner-shareable TLB helpers are present")
 
+    setup_h = read(root, "kernel/arch/arm/setup_prepare.h")
+    setup_c = read(root, "kernel/arch/arm/setup_prepare.c")
+    if "kp_arm32_execute_start_copy" not in setup_h or "kp_arm32_execute_start_copy" not in setup_c:
+        blockers.append("ARM32 start relocation has no executable bounded copy helper")
+    elif "destination_address >" not in setup_c or "source_end > image_size" not in setup_c:
+        blockers.append("ARM32 start relocation executor is missing source/destination bounds checks")
+    else:
+        print("PASS: ARM32 start relocation has bounded mapped-copy execution")
     if "ARM32 patching is not integrated yet" in patch_c:
         blockers.append("host patcher intentionally rejects ARM32 zImage payloads")
     else:
