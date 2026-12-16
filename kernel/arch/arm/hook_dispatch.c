@@ -76,7 +76,7 @@ uint32_t kp_arm32_hook_dispatch_after(kp_arm32_hook_chain_t *chain,
     if (!chain || !fargs)
         return 0;
     return dispatch_reverse(chain->states, chain->afters, chain->udata,
-                            chain->max_items, KP_ARM32_HOOK_CHAIN_SLOTS, fargs);
+                            __atomic_load_n(&chain->max_items, __ATOMIC_ACQUIRE), KP_ARM32_HOOK_CHAIN_SLOTS, fargs);
 }
 
 uint32_t kp_arm32_fp_hook_dispatch_before(kp_arm32_fp_hook_chain_t *chain,
@@ -94,5 +94,5 @@ uint32_t kp_arm32_fp_hook_dispatch_after(kp_arm32_fp_hook_chain_t *chain,
     if (!chain || !fargs)
         return 0;
     return dispatch_reverse(chain->states, chain->afters, chain->udata,
-                            chain->max_items, KP_ARM32_FP_HOOK_CHAIN_SLOTS, fargs);
+                            __atomic_load_n(&chain->max_items, __ATOMIC_ACQUIRE), KP_ARM32_FP_HOOK_CHAIN_SLOTS, fargs);
 }
