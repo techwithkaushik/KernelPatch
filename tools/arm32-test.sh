@@ -93,7 +93,7 @@ else
     cat "$TMP/image_format.build.log"
 fi
 
-if "$PYTHON" -m py_compile "$ROOT/tools/tests/inspect_android_bootimg.py"; then
+if "$PYTHON" -c 'import pathlib; p=pathlib.Path(__import__("sys").argv[1]); compile(p.read_text(), str(p), "exec")' "$ROOT/tools/tests/inspect_android_bootimg.py"; then
     pass bootimg_inspector_python_syntax
 else
     fail bootimg_inspector_python_syntax
@@ -111,7 +111,7 @@ else
 fi
 
 # Optional real AArch32 object compilation; this still does NOT link kpimg.
-if command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+if command -v arm-none-eabi-gcc >/dev/null 2>&1 && command -v make >/dev/null 2>&1; then
     if make -C "$ROOT/kernel" arm32-backend-check TARGET_COMPILE=arm-none-eabi- \
         >"$TMP/arm32-backend.log" 2>&1; then
         pass "arm32_backend_object_compile"
