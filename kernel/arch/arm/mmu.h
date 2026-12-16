@@ -19,7 +19,13 @@ struct arm32_mmu_state {
     uint8_t format;
 };
 
-typedef uintptr_t (*arm32_phys_to_virt_fn)(uint64_t pa, void *opaque);
+/*
+ * Resolve a child page-table mapping with explicit bounds and alignment.
+ * The callback must return zero only when the complete range is mapped.
+ */
+typedef int (*arm32_phys_to_virt_fn)(uint64_t pa, uint32_t size,
+                                     uint32_t alignment, uintptr_t *va,
+                                     void *opaque);
 
 struct arm32_mmu_root {
     uint64_t pa;
