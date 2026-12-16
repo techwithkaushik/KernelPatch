@@ -11,6 +11,7 @@
 #include <pgtable.h>
 #include <cache.h>
 #include "hook_abi.h"
+#include "hook_dispatch.h"
 
 __attribute__((used, noinline))
 int arm32_atomic_compile_check(atomic_t *value, atomic64_t *value64,
