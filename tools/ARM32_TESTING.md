@@ -28,6 +28,7 @@ The inspector reads the Android boot header and kernel segment. It does not patc
 - page-table page allocation callback contract and rollback
 - read-only short-descriptor/LPAE translation walkers
 - A32/Thumb branch relocation and trampoline encoding
+- relocation output reset, transactional block/trampoline publication, and 32-bit PC-overflow rejection
 - ARM32 zImage header/entry-branch parser
 - fail-closed zImage parser output reset on invalid headers/branches
 - read-only Android boot-image structure inspection
