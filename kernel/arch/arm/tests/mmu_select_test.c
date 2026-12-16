@@ -140,6 +140,7 @@ int main(void)
     test_mmu_enable_state();
     test_short_descriptor_boundaries();
     test_zero_physical_root_is_valid();
+    test_lpae_root_selection();
     test_reject_unsupported_or_invalid_state();
     return 0;
 }
