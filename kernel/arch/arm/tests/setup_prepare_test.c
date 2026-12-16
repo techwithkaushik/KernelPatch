@@ -93,11 +93,11 @@ int main(void)
         CHECK(plan.copy_size == 0x8F0200ULL);
         setup.start_offset = -1;
         CHECK(kp_arm32_build_start_copy_plan(
-                  &setup, 0, 0x900000, 0x810000, 0x830000, 0x800000, &plan) == -1);
+                  &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
         setup.start_offset = 0x4000;
         setup.extra_size = -1;
         CHECK(kp_arm32_build_start_copy_plan(
-                  &setup, 0, 0x900000, 0x810000, 0x830000, 0x800000, &plan) == -1);
+                  &setup, 0, 0x900000, 0x810000, 0x800000, &plan) == -1);
         setup.extra_size = 0;
         CHECK(kp_arm32_build_start_copy_plan(
                   &setup, 0xFFFFFFFFFFFFFFF0ULL, 0x900000,
