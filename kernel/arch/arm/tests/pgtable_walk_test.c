@@ -11,11 +11,11 @@
 #include "mmu.h"
 
 extern int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
-                                      uintptr_t (*phys_to_virt)(uint64_t, void *),
+                                      arm32_phys_to_virt_fn phys_to_virt,
                                       void *opaque, uint64_t *pa,
                                       uint32_t *leaf_desc);
 extern int arm32_lpae_translate(uintptr_t root_va, uint32_t va,
-                                uintptr_t (*phys_to_virt)(uint64_t, void *),
+                                arm32_phys_to_virt_fn phys_to_virt,
                                 void *opaque, uint64_t *pa,
                                 uint64_t *leaf_desc);
 
@@ -29,13 +29,26 @@ static uint64_t lpae_l1[4] __attribute__((aligned(32)));
 static uint64_t lpae_l2[512] __attribute__((aligned(4096)));
 static uint64_t lpae_l3[512] __attribute__((aligned(4096)));
 
-static uintptr_t map_pa(uint64_t pa, void *opaque)
+static int map_pa(uint64_t pa, uint32_t size, uint32_t alignment,
+                  uintptr_t *va, void *opaque)
 {
     (void)opaque;
-    if (pa == SHORT_L2_PA) return (uintptr_t)short_l2;
-    if (pa == LPAE_L2_PA) return (uintptr_t)lpae_l2;
-    if (pa == LPAE_L3_PA) return (uintptr_t)lpae_l3;
-    return 0;
+    if (!va)
+        return -1;
+    if (pa == SHORT_L2_PA && size == 1024u && alignment == 1024u) {
+        *va = (uintptr_t)short_l2;
+        return 0;
+    }
+    if (pa == LPAE_L2_PA && size == 4096u && alignment == 4096u) {
+        *va = (uintptr_t)lpae_l2;
+        return 0;
+    }
+    if (pa == LPAE_L3_PA && size == 4096u && alignment == 4096u) {
+        *va = (uintptr_t)lpae_l3;
+        return 0;
+    }
+    *va = 0;
+    return -1;
 }
 
 static void test_short_sections(void)
