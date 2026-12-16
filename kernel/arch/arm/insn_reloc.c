@@ -59,12 +59,12 @@ static int relocate_decoded_branch(uint32_t destination_address,
                 return ARM32_INSN_BRANCH_OUT_OF_RANGE;
             write_le16(output, (uint16_t)(0xd000u |
                       ((uint16_t)info->condition << 8) |
-                      (((uint32_t)(delta >> 1)) & 0xffu)));
+                      (((uint32_t)(delta / 2)) & 0xffu)));
         } else if (info->kind == ARM32_BRANCH_B) {
             if (delta < -2048LL || delta > 2046LL)
                 return ARM32_INSN_BRANCH_OUT_OF_RANGE;
             write_le16(output, (uint16_t)(0xe000u |
-                      (((uint32_t)(delta >> 1)) & 0x7ffu)));
+                      (((uint32_t)(delta / 2)) & 0x7ffu)));
         } else {
             /* Thumb-1 BL is a two-halfword sequence and is not decoded yet. */
             return ARM32_INSN_PC_RELATIVE_UNSUPPORTED;
