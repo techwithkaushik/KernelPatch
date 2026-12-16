@@ -117,14 +117,20 @@ static void test_lpae_selected_truncated_root(void)
            map_pa, 0, &pa, &leaf) == 0);
     assert(pa == 0x70001234ull);
 
-    /* A truncated 128-byte L2 root exposes only 16 entries. */
+    /* T1SZ=7: high 32 MiB window starts at 0xfe000000. The
+     * 128-byte L2 root uses a region-relative index (entry zero here). */
     {
         struct arm32_mmu_root small = root;
         small.table_size = 128u;
         small.alignment = 128u;
-        small.va_base = 0xc0000000u;
+        small.va_base = 0xfe000000u;
+        small.txsz = 7u;
+        lpae_l2[0] = 0x62000000ull | ARM32_LPAE_DESC_BLOCK;
         assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
-               0xc2000000u, map_pa, 0, &pa, 0) == -1);
+               0xfe001234u, map_pa, 0, &pa, 0) == 0);
+        assert(pa == 0x62001234ull);
+        assert(arm32_lpae_translate_selected(&small, (uintptr_t)lpae_l2,
+               0xfe200000u, map_pa, 0, &pa, 0) == -1);
     }
 }
 
