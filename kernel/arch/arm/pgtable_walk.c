@@ -59,7 +59,8 @@ static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
                                               uint32_t root_entries,
                                               arm32_phys_to_virt_fn phys_to_virt,
                                               void *opaque, uint64_t *pa,
-                                              uint32_t *leaf_desc)
+                                              uint32_t *leaf_desc,
+                                              uint32_t *mapping_shift)
 {
     if (!root_va || !phys_to_virt || !pa ||
         root_entries == 0u || root_entries > 4096u ||
@@ -83,6 +84,7 @@ static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
         }
         *pa = base | ((uint64_t)va & ((1ull << shift) - 1));
         if (leaf_desc) *leaf_desc = d1;
+        if (mapping_shift) *mapping_shift = shift;
         return ARM32_PGTABLE_OK;
     }
 
@@ -100,9 +102,11 @@ static int arm32_short_desc_translate_entries(uintptr_t root_va, uint32_t va,
     uint32_t type2 = d2 & ARM32_SD_L2_TYPE_MASK;
 
     if (type2 == ARM32_SD_L2_LARGE) {
+        if (mapping_shift) *mapping_shift = ARM32_SHORT_LARGE_SHIFT;
         *pa = (uint64_t)(d2 & ARM32_SD_L2_LARGE_ADDR_MASK) |
               ((uint64_t)va & (ARM32_SHORT_LARGE_SIZE - 1));
     } else if (type2 == ARM32_SD_L2_SMALL || type2 == ARM32_SD_L2_SMALL_XN) {
+        if (mapping_shift) *mapping_shift = ARM32_PAGE_SHIFT;
         *pa = (uint64_t)(d2 & ARM32_SD_L2_SMALL_ADDR_MASK) |
               ((uint64_t)va & (ARM32_PAGE_SIZE - 1));
     } else {
@@ -120,7 +124,7 @@ int arm32_short_desc_translate(uintptr_t root_va, uint32_t va,
 {
     return arm32_short_desc_translate_entries(root_va, va, 4096u,
                                               phys_to_virt, opaque, pa,
-                                              leaf_desc);
+                                              leaf_desc, 0);
 }
 
 int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
@@ -154,18 +158,10 @@ int arm32_short_desc_translate_selected(const struct arm32_mmu_root *root,
 
     {
         uint32_t leaf = 0u;
+        uint32_t shift = 0u;
         int rc = arm32_short_desc_translate_entries(root_va, va,
-                    root->table_size / 4u, phys_to_virt, opaque, pa, &leaf);
-        uint32_t type = leaf & ARM32_SD_L1_TYPE_MASK;
-        uint32_t shift = (type == ARM32_SD_L1_SECTION &&
-                          (leaf & ARM32_SD_L1_SECTION_SUPER))
-                             ? ARM32_SHORT_SUPER_SHIFT
-                             : (type == ARM32_SD_L1_SECTION
-                                    ? ARM32_SHORT_L1_SHIFT
-                                    : ((leaf & ARM32_SD_L2_TYPE_MASK) ==
-                                       ARM32_SD_L2_LARGE
-                                           ? ARM32_SHORT_LARGE_SHIFT
-                                           : ARM32_PAGE_SHIFT));
+                    root->table_size / 4u, phys_to_virt, opaque, pa,
+                    &leaf, &shift);
         if (rc == ARM32_PGTABLE_OK &&
             !arm32_mapping_within_root(root, va, shift))
             return ARM32_PGTABLE_INVALID;
