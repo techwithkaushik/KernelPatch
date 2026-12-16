@@ -1747,13 +1747,28 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                    fread(magic, 1, sizeof(magic), f_orig) != sizeof(magic) ||
                    memcmp(magic, "AVB0", sizeof(magic)) != 0) {
             err = "AVB vbmeta_offset does not point at a vbmeta image";
+        } else if (old_image_size > (uint64_t)INT32_MAX ||
+                   old_vbmeta_offset > (uint64_t)INT32_MAX) {
+            err = "AVB image_size or vbmeta_offset exceeds the supported 32-bit file range";
         } else {
-            new_image_size = (uint64_t)((int64_t)old_image_size + delta);
-            new_vbmeta_offset = (uint64_t)((int64_t)old_vbmeta_offset + delta);
-            if (new_image_size < (uint64_t)page_size + new_k_total_aligned) {
-                err = "AVB image_size would not cover the repacked kernel";
-            } else if (new_vbmeta_offset < new_image_size) {
-                err = "AVB vbmeta_offset would precede the repacked image";
+            uint64_t delta_abs = delta < 0 ? (uint64_t)(-delta) : (uint64_t)delta;
+            if (delta < 0 && (old_image_size < delta_abs || old_vbmeta_offset < delta_abs)) {
+                err = "Repacking would underflow AVB image offsets";
+            } else if (delta > 0 &&
+                       (old_image_size > UINT64_MAX - delta_abs ||
+                        old_vbmeta_offset > UINT64_MAX - delta_abs)) {
+                err = "Repacking would overflow AVB image offsets";
+            } else {
+                new_image_size = delta < 0 ? old_image_size - delta_abs : old_image_size + delta_abs;
+                new_vbmeta_offset = delta < 0 ? old_vbmeta_offset - delta_abs : old_vbmeta_offset + delta_abs;
+                if (new_image_size > (uint64_t)INT32_MAX ||
+                    new_vbmeta_offset > (uint64_t)LONG_MAX) {
+                    err = "Repacked AVB metadata exceeds the supported 32-bit file range";
+                } else if (new_image_size < (uint64_t)page_size + new_k_total_aligned) {
+                    err = "AVB image_size would not cover the repacked kernel";
+                } else if (new_vbmeta_offset < new_image_size) {
+                    err = "AVB vbmeta_offset would precede the repacked image";
+                }
             }
         }
 
