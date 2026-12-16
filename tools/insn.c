@@ -420,7 +420,10 @@ static inline int64_t branch_imm_common(uint64_t pc, uint64_t addr, int64_t rang
         return range;
     }
 
-    offset = ((long)addr - (long)pc);
+    // kptools may run as a 32-bit Android process while patching an
+    // AArch64 kernel. Never narrow kernel virtual addresses through long:
+    // long is 32-bit in the ARM32 userspace ABI.
+    offset = (int64_t)addr - (int64_t)pc;
 
     if (offset < -range || offset >= range) {
         fprintf(stdout, "%s: offset out of range\n", __func__);
