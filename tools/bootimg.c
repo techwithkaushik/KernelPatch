@@ -1950,16 +1950,34 @@ int repack_bootimg_signed(const char *orig_boot_path,
         tools_loge("Cannot open new kernel %s\n", new_kernel_path);
         return -3;
     }
-    fseek(f_new_k, 0, SEEK_END);
+    if (fseek(f_new_k, 0, SEEK_END) != 0) {
+        fclose(f_new_k);
+        tools_loge("Cannot seek in new kernel %s\n", new_kernel_path);
+        return -3;
+    }
     long raw_k_size = ftell(f_new_k);
-    fseek(f_new_k, 0, SEEK_SET);
-    uint8_t *raw_k_buf = malloc(raw_k_size);
+    if (raw_k_size <= 0 || (uint64_t)raw_k_size > UINT32_MAX ||
+        fseek(f_new_k, 0, SEEK_SET) != 0) {
+        fclose(f_new_k);
+        tools_loge("New kernel size is invalid or exceeds the supported 32-bit buffer size\n");
+        return -3;
+    }
+    uint8_t *raw_k_buf = malloc((size_t)raw_k_size);
     if (!raw_k_buf) {
         fclose(f_new_k);
         return -3;
     }
-    fread(raw_k_buf, 1, raw_k_size, f_new_k);
-    fclose(f_new_k);
+    if (fread(raw_k_buf, 1, (size_t)raw_k_size, f_new_k) != (size_t)raw_k_size) {
+        free(raw_k_buf);
+        fclose(f_new_k);
+        tools_loge("Short read while loading new kernel %s\n", new_kernel_path);
+        return -3;
+    }
+    if (fclose(f_new_k) != 0) {
+        free(raw_k_buf);
+        tools_loge("Error closing new kernel %s\n", new_kernel_path);
+        return -3;
+    }
 
     int rc = repack_bootimg_mem_signed(orig_boot_path, raw_k_buf, (uint32_t)raw_k_size, out_boot_path, sign_opts);
     free(raw_k_buf);
