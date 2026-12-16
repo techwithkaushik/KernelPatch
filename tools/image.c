@@ -46,15 +46,18 @@ int get_arm32_zimage_info(arm32_zimage_info_t *info, const char *img, int32_t im
     uint32_t branch = read_le32_unaligned(img);
     uint32_t opcode = (branch >> 25) & 7u;
     uint32_t condition = branch >> 28;
-    int32_t displacement = (int32_t)(branch << 8) >> 6;
-    int64_t target = 8 + (int64_t)displacement;
+    uint32_t imm24 = branch & 0x00ffffffu;
+    int32_t signed_imm24 = (imm24 & 0x00800000u)
+                               ? (int32_t)(imm24 | 0xff000000u)
+                               : (int32_t)imm24;
+    int64_t target = 8 + ((int64_t)signed_imm24 * 4);
     uint32_t start = read_le32_unaligned(img + 0x28);
     uint32_t end = read_le32_unaligned(img + 0x2c);
 
     if (opcode != 5u || condition == 0xfu || target < header_end ||
         target >= imglen || (target & 3) != 0)
         return -1;
-    if (start == 0 || end <= start || (start & 3u) || (end & 3u))
+    if (start == 0 || end <= start || (start & 3u))
         return -1;
 
     info->start_address = start;
