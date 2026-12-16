@@ -748,7 +748,7 @@ int auto_depress(const uint8_t *data, size_t size, const char *out_path) {
     rc = write_data_to_file(out_path, out, out_size);
     free(out);
     if (rc != 0) {
-        tools_loge("Failed to write decompressed kernel to %s: %s\\n", out_path, strerror(errno));
+        tools_loge("Failed to write decompressed kernel to %s: %s\n", out_path, strerror(errno));
         return -1;
     }
     return 0;
