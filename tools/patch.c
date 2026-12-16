@@ -43,7 +43,8 @@ void update_kernel_file_img_len(kernel_file_t *kernel_file, int kimg_len, bool i
 {
     kernel_file->kimg_len = kimg_len;
     if (kernel_file->is_uncompressed_img) {
-        *(uint32_t *)(kernel_file->kfile + 16) = (uint32_t)(is_different_endian ? i32swp(kimg_len) : kimg_len);
+        uint32_t stored_len = (uint32_t)(is_different_endian ? i32swp(kimg_len) : kimg_len);
+        memcpy(kernel_file->kfile + 16, &stored_len, sizeof(stored_len));
         kernel_file->kfile_len = kimg_len + 20;
     } else {
         kernel_file->kfile_len = kimg_len;
@@ -131,11 +132,14 @@ const char *extra_type_str(extra_item_type extra_type)
 
 static bool header_backup_has_valid_primary_entry(const uint8_t *header_backup)
 {
-    uint32_t primary_entry = u32le(*(const uint32_t *)header_backup);
+    uint32_t primary_entry;
+    memcpy(&primary_entry, header_backup, sizeof(primary_entry));
+    primary_entry = u32le(primary_entry);
     if ((primary_entry & 0xFC000000) == 0x14000000) return true;
 
     if (!memcmp(header_backup, "MZ", 2)) {
-        primary_entry = u32le(*(const uint32_t *)(header_backup + 4));
+        memcpy(&primary_entry, header_backup + 4, sizeof(primary_entry));
+        primary_entry = u32le(primary_entry);
         if ((primary_entry & 0xFC000000) == 0x14000000) return true;
     }
 
