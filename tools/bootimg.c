@@ -804,27 +804,88 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
     if (method == 5) { // BZIP2
         tools_logi("Detected BZIP2. Decompressing...\n");
 
-        unsigned int dstCapacity = 64 * 1024 * 1024;
-        void *dst = malloc(dstCapacity);
-        if (!dst) {
-            tools_loge("Failed to allocate memory for BZIP2 decompression.\n");
+        bz_stream stream = {0};
+        stream.next_in = (char *)data;
+        stream.avail_in = (unsigned int)size;
+        int ret = BZ2_bzDecompressInit(&stream, 0, 0);
+        if (ret != BZ_OK) {
+            tools_loge("Cannot initialize BZIP2 decompression: %d\n", ret);
             return -1;
         }
 
-        unsigned int producedSize = dstCapacity;
-        unsigned int consumedSize = (unsigned int)size;
+        const size_t chunk_size = 64 * 1024;
+        uint8_t *chunk = malloc(chunk_size);
+        size_t capacity = chunk_size;
+        uint8_t *dst = malloc(capacity);
+        if (!chunk || !dst) {
+            free(chunk);
+            free(dst);
+            BZ2_bzDecompressEnd(&stream);
+            tools_loge("Failed to allocate BZIP2 decompression buffers.\n");
+            return -1;
+        }
 
-        int ret = BZ2_bzBuffToBuffDecompress((char *)dst, &producedSize, (char *)data, consumedSize, 0, 0);
+        size_t produced_total = 0;
+        int failed = 0;
+        while (1) {
+            stream.next_out = (char *)chunk;
+            stream.avail_out = (unsigned int)chunk_size;
+            ret = BZ2_bzDecompress(&stream);
+            size_t produced = chunk_size - stream.avail_out;
 
-        if (ret != BZ_OK) {
-            tools_loge(" BZIP2 Decompression failed with error code: %d\n", ret);
+            if (produced > (size_t)INT32_MAX - produced_total) {
+                tools_loge("BZIP2 output exceeds the supported 32-bit kernel buffer size\n");
+                failed = 1;
+                break;
+            }
+
+            size_t required = produced_total + produced;
+            if (required > capacity) {
+                size_t new_capacity = capacity;
+                while (new_capacity < required) {
+                    if (new_capacity > (size_t)INT32_MAX / 2) {
+                        new_capacity = (size_t)INT32_MAX;
+                        break;
+                    }
+                    new_capacity *= 2;
+                }
+                if (new_capacity < required) {
+                    failed = 1;
+                    break;
+                }
+                uint8_t *tmp = realloc(dst, new_capacity);
+                if (!tmp) {
+                    failed = 1;
+                    break;
+                }
+                dst = tmp;
+                capacity = new_capacity;
+            }
+
+            if (produced) {
+                memcpy(dst + produced_total, chunk, produced);
+                produced_total = required;
+            }
+
+            if (ret == BZ_STREAM_END)
+                break;
+            if (ret != BZ_OK || (stream.avail_in == 0 && produced == 0)) {
+                tools_loge("BZIP2 decompression failed or input is truncated: %d\n", ret);
+                failed = 1;
+                break;
+            }
+        }
+
+        free(chunk);
+        BZ2_bzDecompressEnd(&stream);
+        if (failed || ret != BZ_STREAM_END) {
             free(dst);
             return -1;
         }
 
-        tools_logi(" BZIP2 Decompressed: %u bytes\n", producedSize);
+        tools_logi(" BZIP2 Decompressed: %zu bytes\n", produced_total);
         *out_data = dst;
-        *out_size = producedSize;
+        *out_size = (uint32_t)produced_total;
         return 0;
     }
 
