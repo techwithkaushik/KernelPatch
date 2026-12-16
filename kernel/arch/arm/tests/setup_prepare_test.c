@@ -204,10 +204,6 @@ int main(void)
                   &hdr, &setup, &start, &map, 0x00000012F0000000ULL,
                   0x900000ULL, 0x810000ULL, 0x830000ULL, 0x800000ULL,
                   backup, 32, sizeof(backup)) == 0);
-        CHECK(kp_arm32_prepare_start_metadata(
-                  &hdr, &setup, &start, &map, 0, 0x900000,
-                  0x810000, 0x1100001, 0x800000, backup, 32,
-                  sizeof(backup)) == -1);
         CHECK(start.header.magic[0] == 'K');
         CHECK(start.kernel_version.major == 6);
         CHECK(start.kernel_pa == 0x00000012F0000000ULL);
@@ -235,6 +231,24 @@ int main(void)
         CHECK(map.paging_init_relo == 0xabc);
         CHECK(map.page_shift == 12);
         CHECK(map.map_symbol.memblock_reserve_relo == 0x12340000ULL);
+
+        /* A rejected second staging attempt must not expose stale outputs. */
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x1100001, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && start.kernel_size == 0 &&
+              start.map_backup_len == 0);
+        CHECK(map.kernel_pa == 0 && map.start_size == 0 &&
+              map.start_img_size == 0 && map.paging_init_relo == 0);
+
+        setup.kallsyms_lookup_name_offset = -1;
+        CHECK(kp_arm32_prepare_start_metadata(
+                  &hdr, &setup, &start, &map, 0, 0x900000,
+                  0x810000, 0x830000, 0x800000, backup, 32,
+                  sizeof(backup)) == -1);
+        CHECK(start.kernel_pa == 0 && map.kernel_pa == 0);
+        setup.kallsyms_lookup_name_offset = 0x12345678;
         CHECK(kp_arm32_prepare_start_metadata(
                   &hdr, &setup, &start, &map, 0, 0x900000,
                   0x810000, 0x830000, 0x800000, backup, 32, 32) == -1);
