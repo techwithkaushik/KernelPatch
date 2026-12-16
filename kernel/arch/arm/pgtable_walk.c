@@ -85,13 +85,17 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     uint32_t relative_va;
     unsigned int level;
     uint32_t entries;
+    int root_at_level2;
     const volatile uint64_t *table;
     uint64_t desc;
 
     if (!root || !root_va || !phys_to_virt || !pa ||
         root->format != ARM32_TRANSLATION_LPAE ||
         (root->start_level != 1u && root->start_level != 2u) ||
-        root->table_size < 8u || (root->table_size & 7u) != 0u)
+        root->table_size < 8u || (root->table_size & 7u) != 0u ||
+        root->alignment == 0u ||
+        (root->alignment & (root->alignment - 1u)) != 0u ||
+        ((uintptr_t)root_va & ((uintptr_t)root->alignment - 1u)) != 0u)
         return ARM32_PGTABLE_INVALID;
 
     if ((uint64_t)va < (uint64_t)root->va_base)
@@ -100,6 +104,7 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     entries = root->table_size / 8u;
     table = (const volatile uint64_t *)root_va;
     level = root->start_level;
+    root_at_level2 = level == 2u;
 
     if (level == 1u) {
         uint32_t index = (relative_va >> ARM32_LPAE_L1_SHIFT) & 3u;
@@ -124,7 +129,8 @@ int arm32_lpae_translate_selected(const struct arm32_mmu_root *root,
     }
 
     if (level == 2u) {
-        uint32_t index = (va >> ARM32_LPAE_L2_SHIFT) & ARM32_LPAE_INDEX_MASK;
+        uint32_t index = ((root_at_level2 ? relative_va : va) >>
+                          ARM32_LPAE_L2_SHIFT) & ARM32_LPAE_INDEX_MASK;
         desc = table[index];
         if (!arm32_lpae_desc_valid(desc))
             return ARM32_PGTABLE_UNMAPPED;
