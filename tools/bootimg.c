@@ -2300,8 +2300,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         uint64_t final_total = (uint64_t)orig_total_size;
         uint64_t vbmeta_end = 0;
         uint64_t footer_end = 0;
-        if (new_vbmeta_size > UINT64_MAX ||
-            new_vbmeta_offset > UINT64_MAX - (uint64_t)new_vbmeta_size) {
+        if (new_vbmeta_offset > UINT64_MAX - (uint64_t)new_vbmeta_size) {
             tools_loge("New AVB0 offset/size overflows the supported file range\n");
             free(new_vbmeta);
             return -6;
