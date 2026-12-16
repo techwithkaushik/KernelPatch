@@ -1232,18 +1232,30 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     struct boot_img_hdr hdr;
     struct avb_footer avb;
     uint32_t extracted_size = 0;
-    fread(&hdr, sizeof(hdr), 1, f_orig);
-
-    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
-        tools_logi("Not a valid Android Boot Image.\n");
+    if (fread(&hdr, 1, sizeof(hdr), f_orig) != sizeof(hdr) ||
+        memcmp(hdr.magic, "ANDROID!", 8) != 0) {
+        tools_loge("Not a valid or complete Android boot image header.\n");
         fclose(f_orig);
         bootsign_free(sign_mat);
         avbsign_free_key(avb_key);
         return -2;
     }
 
-    fseek(f_orig, 0, SEEK_END);
+    if (fseek(f_orig, 0, SEEK_END) != 0) {
+        tools_loge("Cannot seek to end of original boot image.\n");
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -2;
+    }
     long total_size = ftell(f_orig);
+    if (total_size < 0 || (uint64_t)total_size > (uint64_t)LONG_MAX) {
+        tools_loge("Original boot image size is invalid or unsupported.\n");
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -2;
+    }
     long orig_total_size = total_size;
 
     // The AVB footer is the last sizeof(avb) bytes of the image.  Without its
@@ -1264,15 +1276,44 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     }
 
     uint32_t header_ver = hdr.unused[0];
-    if (header_ver > 10){header_ver = 0;extracted_size = hdr.unused[0];}
+    if (header_ver > 10) { header_ver = 0; extracted_size = hdr.unused[0]; }
     uint32_t page_size = (header_ver >= 3) ? 4096 : hdr.page_size;
-    uint32_t fmt_size =  (header_ver >= 3) ? hdr.kernel_addr : hdr.ramdisk_size;
+    uint32_t fmt_size = (header_ver >= 3) ? hdr.kernel_addr : hdr.ramdisk_size;
 
-    tools_logi("Header Version: %u, Page Size: %u, fmt_size: %u\n", header_ver, page_size,fmt_size);
+    if (page_size < 512 || page_size > 65536 || (page_size & (page_size - 1)) ||
+        hdr.kernel_size == 0 || (uint64_t)page_size + hdr.kernel_size > (uint64_t)total_size ||
+        hdr.kernel_size > (uint32_t)(INT32_MAX - (int32_t)page_size)) {
+        tools_loge("Invalid or truncated boot image kernel segment/page size.\n");
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -2;
+    }
+    if (fseek(f_orig, (long)page_size, SEEK_SET) != 0) {
+        tools_loge("Cannot seek to original kernel segment.\n");
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -2;
+    }
+
+    tools_logi("Header Version: %u, Page Size: %u, fmt_size: %u\n", header_ver, page_size, fmt_size);
 
     uint8_t *old_k_full = malloc(hdr.kernel_size);
-    fseek(f_orig, page_size, SEEK_SET);
-    fread(old_k_full, 1, hdr.kernel_size, f_orig);
+    if (!old_k_full) {
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -3;
+    }
+    if (fread(old_k_full, 1, hdr.kernel_size, f_orig) != hdr.kernel_size) {
+        tools_loge("Short read from original boot image kernel segment.\n");
+        free(old_k_full);
+        fclose(f_orig);
+        bootsign_free(sign_mat);
+        avbsign_free_key(avb_key);
+        return -2;
+    }
 
     uint8_t *extracted_dtb = NULL;
     uint32_t dtb_size = 0;
