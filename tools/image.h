@@ -29,7 +29,7 @@ typedef struct
     uint32_t end_address;
     uint32_t linked_size;
     uint32_t entry_branch;
-    uint32_t entry_offset; /* file-relative target of the initial ARM branch */
+    uint32_t entry_offset; /* file-relative target of the A32 branch at 0x20 */
 } arm32_zimage_info_t;
 
 int is_arm32_zimage(const char *img, int32_t imglen);
