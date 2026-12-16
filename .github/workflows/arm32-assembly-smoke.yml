@@ -289,6 +289,21 @@ jobs:
             -o pgtable_walk_test
           ./pgtable_walk_test
 
+      - name: Compile and test ARM32 page-table physical mapping resolver
+        run: |
+          set -euxo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -Ikernel/arch/arm \
+            kernel/arch/arm/pgtable_memory.c \
+            kernel/arch/arm/tests/pgtable_memory_test.c \
+            -o pgtable_memory_test
+          ./pgtable_memory_test
+          arm-none-eabi-gcc -march=armv7-a -marm -mfloat-abi=soft \
+            -ffreestanding -fno-builtin -Wall -Wextra -Werror \
+            -Ikernel/arch/arm -c kernel/arch/arm/pgtable_memory.c \
+            -o pgtable_memory_arm32.o
+          arm-none-eabi-readelf -h pgtable_memory_arm32.o | grep -E "ELF32|ARM"
+          arm-none-eabi-nm -u pgtable_memory_arm32.o
+
       - name: Compile and test ARM32 page-table descriptor builders
         run: |
           set -euxo pipefail
@@ -443,4 +458,5 @@ jobs:
             insn_reloc_arm32.o
             hook_patch_arm32.o
             pgtable_walk_arm32.o
+            pgtable_memory_arm32.o
             *.disassembly
