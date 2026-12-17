@@ -1593,6 +1593,10 @@ static void on_first_app_process()
 static void handle_before_execve(hook_local_t *hook_local, char **__user u_filename_p, char **__user uargv,
                                  char **__user uenvp, void *udata)
 {
+    /* Native hooks carry their syscall number in udata; compat hooks use 1.
+     * A 32-bit Android init has 32-bit argv/envp pointer arrays. */
+    void *compat_arg = ((uintptr_t)udata == 1) ? (void *)1 : 0;
+
     // unhook flag
     hook_local->data7 = 0;
     hook_local->data1 = 0;
@@ -1633,7 +1637,7 @@ static void handle_before_execve(hook_local_t *hook_local, char **__user u_filen
 
         if (!init_second_stage_executed) {
             for (int i = 1;; i++) {
-                const char __user *p1 = get_user_arg_ptr(0, *uargv, i);
+                const char __user *p1 = get_user_arg_ptr(compat_arg, *uargv, i);
                 if (!p1 || IS_ERR(p1)) break;
 
                 char arg[16] = { '\0' };
@@ -1650,7 +1654,7 @@ static void handle_before_execve(hook_local_t *hook_local, char **__user u_filen
 
         if (!init_second_stage_executed) {
             for (int i = 0;; i++) {
-                const char *__user uenv = get_user_arg_ptr(0, *uenvp, i);
+                const char *__user uenv = get_user_arg_ptr(compat_arg, *uenvp, i);
                 if (!uenv || IS_ERR(uenv)) break;
 
                 char env[256];
@@ -1707,6 +1711,8 @@ static void handle_after_execve(hook_local_t *hook_local, long ret)
     if (unhook) {
         unhook_syscalln(__NR_execve, before_execve, after_execve);
         unhook_syscalln(__NR_execveat, before_execveat, after_execveat);
+        unhook_compat_syscalln(11, before_execve, after_execve);
+        unhook_compat_syscalln(387, before_execveat, after_execveat);
     }
 }
 
@@ -2004,6 +2010,15 @@ int android_user_init()
 
     rc = hook_syscalln(__NR_execveat, 5, before_execveat, after_execveat, (void *)__NR_execveat);
     log_boot("hook __NR_execveat rc: %d\n", rc);
+    ret |= rc;
+
+    /* Android init may be a 32-bit process on an ARM64 kernel. */
+    rc = hook_compat_syscalln(11, 3, before_execve, after_execve, (void *)1);
+    log_boot("hook compat __NR_execve (11) rc: %d\n", rc);
+    ret |= rc;
+
+    rc = hook_compat_syscalln(387, 5, before_execveat, after_execveat, (void *)1);
+    log_boot("hook compat __NR_execveat (387) rc: %d\n", rc);
     ret |= rc;
 
     /* Native AArch64 openat (56) and AArch32 EABI compat openat (322)
