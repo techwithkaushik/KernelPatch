@@ -480,7 +480,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
         cmd_res.msg = supercmd_help;
     } else if (!strcmp("-c", cmd)) {
         supercmd_exec(u_filename_p, sh_path, &sp);
-        *uargv += (carr - parr - 1) * 8;
+        *uargv += (carr - parr - 1) * argv_entry_size;
         goto free;
     } else if (!strcmp("exec", cmd)) {
         if (!carr[1]) {
@@ -488,7 +488,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
             goto echo;
         }
         supercmd_exec(u_filename_p, carr[1], &sp);
-        *uargv += (carr - parr + 1) * 8;
+        *uargv += (carr - parr + 1) * argv_entry_size;
         goto free;
     } else if (!strcmp("version", cmd)) {
         supercmd_echo(u_filename_p, uargv, &sp, is_compat, "%x,%x", kver, kpver);
