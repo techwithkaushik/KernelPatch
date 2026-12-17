@@ -1780,7 +1780,6 @@ static void before_openat(hook_fargs4_t *args, void *udata)
         return;
     }
 
-    replaced = 1;
     const char *origin_rc = ORIGIN_RC_FILES[args->local.data3 - 1];
 
     loff_t ori_len = 0;
@@ -1826,6 +1825,10 @@ static void before_openat(hook_fargs4_t *args, void *udata)
     args->local.data0 = 1;
     args->local.data1 = syscall_argn(args, 1);
     set_syscall_argn(args, 1, sp);
+    /* Mark complete only after the replacement is ready and the syscall
+     * argument has been redirected. Failed attempts must remain retryable. */
+    replaced = 1;
+    args->local.data2 = 1;
     log_boot("redirect rc file stack: %llx\n", sp);
 
 free:
@@ -1833,7 +1836,6 @@ free:
     kvfree(ori_rc_data);
 
 out:
-    args->local.data2 = 1;
     return;
 }
 
@@ -1844,7 +1846,9 @@ static void after_openat(hook_fargs4_t *args, void *udata)
         log_boot("redirect rc file open result: %ld\n", (long)args->ret);
     }
     if (args->local.data2) {
+        /* The first successful redirect may have arrived through either ABI. */
         unhook_syscalln(__NR_openat, before_openat, after_openat);
+        unhook_compat_syscalln(322, before_openat, after_openat);
     }
 }
 
@@ -2002,8 +2006,14 @@ int android_user_init()
     log_boot("hook __NR_execveat rc: %d\n", rc);
     ret |= rc;
 
+    /* Native AArch64 openat (56) and AArch32 EABI compat openat (322)
+     * use separate syscall entries. Android init can be 32-bit on arm64. */
     rc = hook_syscalln(__NR_openat, 4, before_openat, after_openat, 0);
-    log_boot("hook __NR_openat rc: %d\n", rc);
+    log_boot("hook native __NR_openat rc: %d\n", rc);
+    ret |= rc;
+
+    rc = hook_compat_syscalln(322, 4, before_openat, after_openat, 0);
+    log_boot("hook compat __NR_openat (322) rc: %d\n", rc);
     ret |= rc;
 
     hook_rename_lsm();
