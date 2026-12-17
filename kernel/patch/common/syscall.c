@@ -119,9 +119,19 @@ uintptr_t syscalln_name_addr(int nr, int is_compat)
 
     if (!name) return 0;
 
+    /* Compat syscall handlers are not interchangeable with native
+     * handlers: AArch32 arguments have different widths and, on arm64,
+     * enter through compat_sys_* (or __arm64_compat_sys_*) wrappers.
+     * Never fall back to sys_* for a compat hook, otherwise syscall 92
+     * can patch native truncate while the 32-bit Manager bypasses KP. */
     const char *prefix[2];
-    prefix[0] = "__arm64_";
-    prefix[1] = "";
+    if (is_compat) {
+        prefix[0] = "__arm64_compat_";
+        prefix[1] = "compat_";
+    } else {
+        prefix[0] = "__arm64_";
+        prefix[1] = "";
+    }
     const char *suffix[3];
     suffix[0] = ".cfi_jt";
     suffix[1] = ".cfi";
@@ -748,18 +758,27 @@ void syscall_init()
     has_config_compat = 0;
     has_syscall_wrapper = 0;
 
-    if (kallsyms_lookup_name("__arm64_compat_sys_openat")) {
+    /* Android 4.9 vendor kernels may expose compat_sys_* handlers or the
+     * compat table without the newer __arm64_compat_sys_openat wrapper.
+     * Detect compat support using the actual supercall handler too. */
+    int has_compat_openat =
+        kallsyms_lookup_name("__arm64_compat_sys_openat") ||
+        kallsyms_lookup_name("compat_sys_openat");
+    int has_compat_truncate =
+        kallsyms_lookup_name("__arm64_compat_sys_truncate") ||
+        kallsyms_lookup_name("compat_sys_truncate");
+    int has_compat_table = kallsyms_lookup_name("compat_sys_call_table");
+
+    if (has_compat_openat || has_compat_truncate || has_compat_table) {
         has_config_compat = 1;
+    }
+    if (kallsyms_lookup_name("__arm64_sys_openat") ||
+        kallsyms_lookup_name("__arm64_compat_sys_openat")) {
         has_syscall_wrapper = 1;
-    } else {
-        if (kallsyms_lookup_name("compat_sys_call_table") || kallsyms_lookup_name("compat_sys_openat")) {
-            has_config_compat = 1;
-        }
-        if (kallsyms_lookup_name("__arm64_sys_openat")) {
-            has_syscall_wrapper = 1;
-        }
     }
 
-    log_boot("syscall config_compat: %d\n", has_config_compat);
-    log_boot("syscall has_wrapper: %d\n", has_syscall_wrapper);
+    log_boot("syscall config_compat: %d\\n", has_config_compat);
+    log_boot("syscall has_wrapper: %d\\n", has_syscall_wrapper);
+    log_boot("syscall compat symbols: openat=%d truncate=%d table=%d\\n",
+             !!has_compat_openat, !!has_compat_truncate, !!has_compat_table);
 }
