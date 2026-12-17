@@ -62,8 +62,8 @@ jobs:
           values = ", ".join("0x" + digest[i:i+2] for i in range(0, 64, 2))
           path = Path("kernel/patch/android/userd.c")
           source = path.read_text()
-          pattern = re.compile(r'("me\\.bmax\\.apatch",\\s*\\{)\\s*.*?\\s*(\\}\\s*\\})', re.S)
-          updated, count = pattern.subn(lambda m: m.group(1) + "\\n            " + values + "\\n        " + m.group(2), source, count=1)
+          pattern = re.compile(r'("me\.bmax\.apatch",\s*\{)\s*.*?(\}\s*\})', re.S)
+          updated, count = pattern.subn(lambda m: m.group(1) + "\n            " + values + "\n        " + m.group(2), source, count=1)
           if count != 1:
               raise SystemExit("Could not uniquely locate me.bmax.apatch trusted certificate entry")
           path.write_text(updated)
