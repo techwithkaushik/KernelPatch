@@ -119,15 +119,22 @@ uintptr_t syscalln_name_addr(int nr, int is_compat)
 
     if (!name) return 0;
 
-    /* Compat syscall handlers are not interchangeable with native
-     * handlers: AArch32 arguments have different widths and, on arm64,
-     * enter through compat_sys_* (or __arm64_compat_sys_*) wrappers.
-     * Never fall back to sys_* for a compat hook, otherwise syscall 92
-     * can patch native truncate while the 32-bit Manager bypasses KP. */
-    const char *prefix[2];
+    /* Most AArch32 syscalls have a dedicated compat entry point.
+     * A small set in the arm64 4.9 syscall_32 table intentionally reuses
+     * the native implementation, however: fstatat64 (327) -> sys_fstatat64
+     * and faccessat (334) -> sys_faccessat. Only permit native-name lookup
+     * for those ABI entries; a generic fallback can hook the wrong ABI
+     * (for example truncate) and leave 32-bit callers unhandled. */
+    const char *prefix[4];
+    int prefix_count = 2;
     if (is_compat) {
         prefix[0] = "__arm64_compat_";
         prefix[1] = "compat_";
+        if (nr == 327 || nr == 334) {
+            prefix[2] = "__arm64_";
+            prefix[3] = "";
+            prefix_count = 4;
+        }
     } else {
         prefix[0] = "__arm64_";
         prefix[1] = "";
@@ -140,7 +147,7 @@ uintptr_t syscalln_name_addr(int nr, int is_compat)
     uintptr_t addr = 0;
 
     char buffer[256];
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < prefix_count; i++) {
         for (int j = 0; j < 3; j++) {
             snprintf(buffer, sizeof(buffer), "%s%s%s", prefix[i], name, suffix[j]);
             addr = kallsyms_lookup_name(buffer);
