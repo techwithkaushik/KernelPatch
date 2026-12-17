@@ -44,7 +44,7 @@ static void supercmd_exec(char **__user u_filename_p, const char *cmd, uintptr_t
     if (cplen <= 0) *u_filename_p = supercmd_str_to_user_sp(cmd, sp);
 }
 
-static void supercmd_echo(char **__user u_filename_p, char **__user uargv, uintptr_t *sp, const char *fmt, ...)
+static void supercmd_echo(char **__user u_filename_p, char **__user uargv, uintptr_t *sp, int is_compat, const char *fmt, ...)
 {
     supercmd_exec(u_filename_p, ECHO_PATH, sp);
 
@@ -65,9 +65,9 @@ static void supercmd_echo(char **__user u_filename_p, char **__user uargv, uintp
     const char *__user argv1 = supercmd_str_to_user_sp(buffer, sp);
     if (buffer != fallback) kfree(buffer);
 
-    set_user_arg_ptr(0, *uargv, 0, (uintptr_t)cmd);
-    set_user_arg_ptr(0, *uargv, 1, (uintptr_t)argv1);
-    set_user_arg_ptr(0, *uargv, 2, 0);
+    set_user_arg_ptr(is_compat ? (void *)1 : 0, *uargv, 0, (uintptr_t)cmd);
+    set_user_arg_ptr(is_compat ? (void *)1 : 0, *uargv, 1, (uintptr_t)argv1);
+    set_user_arg_ptr(is_compat ? (void *)1 : 0, *uargv, 2, 0);
 }
 
 static const char supercmd_help[] =
@@ -358,8 +358,11 @@ static char *supercmd_alloc_msg(struct cmd_res *cmd_res)
     return buf;
 }
 
-void handle_supercmd(char **__user u_filename_p, char **__user uargv)
+void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_compat)
 {
+    /* argv is an array of 32-bit pointers for AArch32 tasks and 64-bit pointers for native tasks. */
+    const uintptr_t argv_entry_size = is_compat ? sizeof(uint32_t) : sizeof(uint64_t);
+    void *compat_arg = is_compat ? (void *)1 : 0;
     char *buffer = NULL;
     int is_key_auth = 0;
     int is_trusted_manager = 0;
@@ -368,7 +371,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
         is_key_auth = 1;
     }
     // key
-    const char __user *p1 = get_user_arg_ptr(0, *uargv, 1);
+    const char __user *p1 = get_user_arg_ptr(compat_arg, *uargv, 1);
     if (!p1 || IS_ERR(p1)) return;
 
     struct su_profile profile = { .to_uid = 0, .scontext = "" };
@@ -396,7 +399,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
     const char *parr[SUPERCMD_ARGS_NO + 4] = { 0 };
 
     for (int i = 2; i < SUPERCMD_ARGS_NO; i++) {
-        const char __user *ua = get_user_arg_ptr(0, *uargv, i);
+        const char __user *ua = get_user_arg_ptr(compat_arg, *uargv, i);
         if (IS_ERR(ua)) break;
         const char *a = strndup_user(ua, 512);
         if (IS_ERR(a)) break;
@@ -411,8 +414,8 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
     if (!parr[2]) {
         supercmd_exec(u_filename_p, sh_path, &sp);
         const char *__user argv1 = supercmd_str_to_user_sp(sh_path, &sp);
-        set_user_arg_ptr(0, *uargv, 1, (uintptr_t)argv1);
-        *uargv += 1 * 8;
+        set_user_arg_ptr(is_compat ? (void *)1 : 0, *uargv, 1, (uintptr_t)argv1);
+        *uargv += argv_entry_size;
         commit_su(profile.to_uid, profile.scontext);
         return;
     }
@@ -434,7 +437,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
                 kstrtoull(parr[pi++], 10, &to_uid);
                 profile.to_uid = to_uid;
             } else {
-                supercmd_echo(u_filename_p, uargv, &sp, "supercmd error: invalid to_uid");
+                supercmd_echo(u_filename_p, uargv, &sp, is_compat, "supercmd error: invalid to_uid");
                 goto free;
             }
             break;
@@ -443,7 +446,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
                 strncpy(profile.scontext, parr[pi++], sizeof(profile.scontext) - 1);
                 profile.scontext[sizeof(profile.scontext) - 1] = '\0';
             } else {
-                supercmd_echo(u_filename_p, uargv, &sp, "supercmd error: invalid scontext\n");
+                supercmd_echo(u_filename_p, uargv, &sp, is_compat, "supercmd error: invalid scontext\n");
                 goto free;
             }
             break;
@@ -469,7 +472,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
 
     if (!cmd) {
         supercmd_exec(u_filename_p, sh_path, &sp);
-        *uargv += pi * 8;
+        *uargv += pi * argv_entry_size;
         goto free;
     }
 
@@ -488,7 +491,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
         *uargv += (carr - parr + 1) * 8;
         goto free;
     } else if (!strcmp("version", cmd)) {
-        supercmd_echo(u_filename_p, uargv, &sp, "%x,%x", kver, kpver);
+        supercmd_echo(u_filename_p, uargv, &sp, is_compat, "%x,%x", kver, kpver);
         goto free;
     } else if (!strcmp("buildtime", cmd)) {
         cmd_res.msg = get_build_time();
@@ -529,9 +532,9 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv)
     }
 
 echo:
-    if (cmd_res.msg) supercmd_echo(u_filename_p, uargv, &sp, cmd_res.msg);
-    if (cmd_res.rc) supercmd_echo(u_filename_p, uargv, &sp, "supercmd error code: %d", cmd_res.rc);
-    if (cmd_res.err_msg) supercmd_echo(u_filename_p, uargv, &sp, "supercmd error message: %s", cmd_res.err_msg);
+    if (cmd_res.msg) supercmd_echo(u_filename_p, uargv, &sp, is_compat, cmd_res.msg);
+    if (cmd_res.rc) supercmd_echo(u_filename_p, uargv, &sp, is_compat, "supercmd error code: %d", cmd_res.rc);
+    if (cmd_res.err_msg) supercmd_echo(u_filename_p, uargv, &sp, is_compat, "supercmd error message: %s", cmd_res.err_msg);
 
 free:
     kfree(buffer);
