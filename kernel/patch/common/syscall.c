@@ -778,7 +778,7 @@ void syscall_init()
     }
 
     log_boot("syscall config_compat: %d\n", has_config_compat);
-    log_boot("syscall has_wrapper: %d\\n", has_syscall_wrapper);
+    log_boot("syscall has_wrapper: %d\n", has_syscall_wrapper);
     log_boot("syscall compat symbols: openat=%d truncate=%d table=%d\n",
              !!has_compat_openat, !!has_compat_truncate, !!has_compat_table);
 }
