@@ -422,6 +422,13 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
 
     int pi = 2;
 
+    /* Android init's original boot RC passes the authenticated superkey and
+     * then the literal "su" compatibility token before -Z/-u options.
+     * It is not a command: consume it only after successful key/trusted-manager
+     * authentication. A keyless "su" authentication still starts parsing at
+     * argv[2] exactly as before. */
+    if (is_key_auth && parr[pi] && !strcmp(parr[pi], "su")) pi++;
+
     // options, contiguous
     while (pi < SUPERCMD_ARGS_NO) {
         const char *arg = parr[pi];
