@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - "kernel/Makefile"
+      - "kernel/patch/**"
       - "kernel/base/setup.c"
       - "kernel/arch/arm/**"
       - "kernel/include/**"
