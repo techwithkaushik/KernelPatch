@@ -249,7 +249,6 @@ jobs:
             tools/build/kptools-linux-zig
             tools/build/kptools-mac
             tools/build/kptools-mac-x86_64
-          generateReleaseNotes: true
           allowUpdates: true
           replacesArtifacts: true
 
