@@ -53,44 +53,47 @@ struct user_arg_ptr_compat
     } ptr;
 };
 
-// actually, a0 is true if it is compat
+/*
+ * Callers always pass the userspace argv base in a1 and use a0 only as the
+ * ABI selector (non-NULL for AArch32 compat). Do not use has_config_compat
+ * here: that describes kernel build/runtime support, not the ABI of this
+ * particular task. In particular, a compat task still has 32-bit argv entries
+ * even when symbol-based compat detection is unavailable.
+ */
 const char __user *get_user_arg_ptr(void *a0, void *a1, int nr)
 {
-    char __user *const __user *native = (char __user *const __user *)a0;
-    int size = 8;
-    if (has_config_compat) {
-        native = (char __user *const __user *)a1;
-        if (a0) size = 4; // compat
-    }
-    native = (char __user *const __user *)((unsigned long)native + nr * size);
-    char __user **upptr = memdup_user(native, size);
-    if (IS_ERR(upptr)) return ERR_PTR((long)upptr);
+    const bool is_compat = !!a0;
+    const size_t entry_size = is_compat ? sizeof(uint32_t) : sizeof(uint64_t);
+    uintptr_t entry = (uintptr_t)a1 + (uintptr_t)nr * entry_size;
 
-    char __user *uptr;
-    if (size == 8) {
-        uptr = *upptr;
-    } else {
-        uptr = (char __user *)(unsigned long)*(int32_t *)upptr;
+    if (is_compat) {
+        compat_uptr_t value = 0;
+        int copied = compat_copy_from_user(&value, (const void __user *)entry, sizeof(value));
+        if (copied != sizeof(value)) return ERR_PTR(-EFAULT);
+        return (const char __user *)(uintptr_t)value;
     }
-    kfree(upptr);
-    return uptr;
+
+    uint64_t value = 0;
+    int copied = compat_copy_from_user(&value, (const void __user *)entry, sizeof(value));
+    if (copied != sizeof(value)) return ERR_PTR(-EFAULT);
+    return (const char __user *)(uintptr_t)value;
 }
 
 int set_user_arg_ptr(void *a0, void *a1, int nr, uintptr_t val)
 {
-    uintptr_t valp = (uintptr_t)&val;
-    char __user *const __user *native = (char __user *const __user *)a0;
-    int size = 8;
-    if (has_config_compat) {
-        native = (char __user *const __user *)a1;
-        if (a0) {
-            size = 4; // compat
-            valp += 4;
-        }
+    const bool is_compat = !!a0;
+    uintptr_t entry = (uintptr_t)a1 +
+                      (uintptr_t)nr * (is_compat ? sizeof(uint32_t) : sizeof(uint64_t));
+
+    if (is_compat) {
+        compat_uptr_t value = (compat_uptr_t)val;
+        int copied = compat_copy_to_user((void __user *)entry, &value, sizeof(value));
+        return copied == sizeof(value) ? 0 : -EFAULT;
     }
-    native = (char __user *const __user *)((unsigned long)native + nr * size);
-    int cplen = compat_copy_to_user((void *)native, (void *)valp, size);
-    return cplen == size ? 0 : cplen;
+
+    uint64_t value = (uint64_t)val;
+    int copied = compat_copy_to_user((void __user *)entry, &value, sizeof(value));
+    return copied == sizeof(value) ? 0 : -EFAULT;
 }
 
 typedef long (*warp_raw_syscall_f)(const struct pt_regs *regs);
