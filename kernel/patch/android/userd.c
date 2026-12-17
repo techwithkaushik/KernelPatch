@@ -127,7 +127,7 @@ static const char user_rc_data[] = { //
     "    exec -- " SUPERCMD " -Z " MAGISK_SCTX " exec " APD_PATH " -s %s services\n"
     "on property:sys.boot_completed=1\n"
     "    exec -- " SUPERCMD " -Z " MAGISK_SCTX " exec " APD_PATH " -s %s boot-completed\n"
-    "    exec -- " SUPERCMD " su event boot-completed\n"
+    "    exec -- " SUPERCMD " event boot-completed\n"
     "    rm " REPLACE_RC_FILE "\n"
     "    exec -- " SUPERCMD " -Z " MAGISK_SCTX " -c \"mv -f " DEV_LOG_DIR " " AP_LOG_DIR "\"\n"
     ""
