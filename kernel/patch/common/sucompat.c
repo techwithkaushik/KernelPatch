@@ -275,16 +275,16 @@ static void handle_before_execve(char **__user u_filename_p, char **__user uargv
     // a real exec of /system/bin/su to sh/apd.
     if (strcmp(filename, current_su_path) && strcmp(filename, legacy_su_path)) {
         if (!strcmp(SUPERCMD, filename)) {
-            void handle_supercmd(char **__user u_filename_p, char **__user uargv);
-            handle_supercmd(u_filename_p, uargv);
+            void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_compat);
+            handle_supercmd(u_filename_p, uargv, !!udata);
         }
         return;
     }
 #else
     if (strcmp(filename, current_su_path)) {
         if (!strcmp(SUPERCMD, filename)) {
-            void handle_supercmd(char **__user u_filename_p, char **__user uargv);
-            handle_supercmd(u_filename_p, uargv);
+            void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_compat);
+            handle_supercmd(u_filename_p, uargv, !!udata);
         }
         return;
     }
