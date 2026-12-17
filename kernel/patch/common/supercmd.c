@@ -387,7 +387,7 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
         is_key_auth = 1;
     } else if (!strcmp("su", arg1)) {
         uid_t uid = current_uid();
-        if (!is_su_allow_uid(uid) && !is_trusted_manager) return;
+        if (uid != 0 && !is_su_allow_uid(uid) && !is_trusted_manager) return;
         su_allow_uid_profile(0, uid, &profile);
     } else {
         if (!is_trusted_manager) return;
