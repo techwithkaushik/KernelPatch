@@ -422,12 +422,13 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
 
     int pi = 2;
 
-    /* Android init's original boot RC passes the authenticated superkey and
-     * then the literal "su" compatibility token before -Z/-u options.
-     * It is not a command: consume it only after successful key/trusted-manager
-     * authentication. A keyless "su" authentication still starts parsing at
-     * argv[2] exactly as before. */
-    if (is_key_auth && parr[pi] && !strcmp(parr[pi], "su")) pi++;
+    /* Android init's boot RC passes an authentication token followed by
+     * the literal "su" compatibility token before -Z/-u options. Authentication
+     * has already succeeded above, either through the configured superkey or
+     * through the keyless "su" path. Consume the compatibility token in both
+     * cases; otherwise a keyless boot is misparsed as command "su" and APD is
+     * never exec'd. */
+    if (parr[pi] && !strcmp(parr[pi], "su")) pi++;
 
     // options, contiguous
     while (pi < SUPERCMD_ARGS_NO) {
