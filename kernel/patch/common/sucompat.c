@@ -551,11 +551,12 @@ int su_compat_init()
     if (exclude_kstorage_gid != KSTORAGE_EXCLUDE_LIST_GROUP) return -ENOMEM;
 
 #ifdef ANDROID
-    // default shell
+    /* Keep UID 0 available for init's boot-time supercmd path, but do not
+     * grant Android's shared shell UID (2000) root by default. Any app or
+     * shell client must be explicitly approved by the trusted APatch Manager. */
     if (!all_allow_sctx[0]) {
         strcpy(all_allow_sctx, ALL_ALLOW_SCONTEXT_MAGISK);
     }
-    su_add_allow_uid(2000, 0, all_allow_sctx);
     su_add_allow_uid(0, 0, all_allow_sctx);
 #endif
 
