@@ -492,17 +492,29 @@ int supercall_install()
 {
     int rc = 0;
 
-    /* Route syscall 45 through the gated global dispatcher whenever
-     * invoke_syscall granularity is active so skip_origin works and
-     * unprivileged callers never touch a per-syscall hook on sys_truncate;
-     * otherwise fall back to hook_syscalln() (before() still uid-gates). */
+    /* Native userspace (including 64-bit Android) uses the native syscall
+     * table. A 32-bit Manager running on an arm64 kernel enters through the
+     * compat syscall table instead, so both paths must dispatch to the same
+     * supercall handler. */
     hook_err_t err = syscall_hook_dispatch_can_skip()
                          ? hook_syscalln_gated(__NR_supercall, 6, before, 0, 0)
                          : hook_syscalln(__NR_supercall, 6, before, 0, 0);
     if (err) {
-        log_boot("install supercall hook error: %d\n", err);
+        log_boot("install native supercall hook error: %d\\n", err);
         rc = err;
         goto out;
+    }
+
+    if (has_config_compat) {
+        err = syscall_hook_dispatch_can_skip()
+                  ? hook_compat_syscalln_gated(__NR_supercall, 6, before, 0, 0)
+                  : hook_compat_syscalln(__NR_supercall, 6, before, 0, 0);
+        if (err) {
+            log_boot("install compat supercall hook error: %d\\n", err);
+            rc = err;
+            goto out;
+        }
+        log_boot("compat supercall hook installed for syscall %d\\n", __NR_supercall);
     }
 out:
     return rc;
