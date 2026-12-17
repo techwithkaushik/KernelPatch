@@ -513,6 +513,14 @@ void handle_supercmd(char **__user u_filename_p, char **__user uargv, int is_com
         goto echo;
     #endif
     } else if (!strcmp("sumgr", cmd)) {
+        /* SU grants are an authorization boundary: only the APK whose signing
+         * certificate was verified as the trusted APatch Manager may manage
+         * allow-list entries. A root shell or another granted app must not be
+         * able to approve additional package UIDs through this command. */
+        if (!is_trusted_manager) {
+            cmd_res.err_msg = "only the trusted APatch Manager may manage root grants";
+            goto echo;
+        }
         buffer = supercmd_alloc_msg(&cmd_res);
         if (!buffer) goto echo;
         handle_cmd_sumgr(u_filename_p, carr, buffer, SUPERCMD_MSG_MAX, &cmd_res);
