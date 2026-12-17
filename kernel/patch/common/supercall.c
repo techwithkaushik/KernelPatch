@@ -31,6 +31,8 @@
 #include <sucompat.h>
 #include <accctl.h>
 #include <kstorage.h>
+
+extern int has_config_compat;
 #ifdef ANDROID
 #include <userd.h>
 #endif
