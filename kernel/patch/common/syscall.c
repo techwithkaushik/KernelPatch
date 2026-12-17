@@ -67,16 +67,18 @@ const char __user *get_user_arg_ptr(void *a0, void *a1, int nr)
     uintptr_t entry = (uintptr_t)a1 + (uintptr_t)nr * entry_size;
 
     if (is_compat) {
-        compat_uptr_t value = 0;
-        int copied = compat_copy_from_user(&value, (const void __user *)entry, sizeof(value));
-        if (copied != sizeof(value)) return ERR_PTR(-EFAULT);
-        return (const char __user *)(uintptr_t)value;
+        compat_uptr_t *user_value = memdup_user((const void __user *)entry, sizeof(*user_value));
+        if (IS_ERR(user_value)) return ERR_PTR(PTR_ERR(user_value));
+        uintptr_t value = (uintptr_t)*user_value;
+        kfree(user_value);
+        return (const char __user *)value;
     }
 
-    uint64_t value = 0;
-    int copied = compat_copy_from_user(&value, (const void __user *)entry, sizeof(value));
-    if (copied != sizeof(value)) return ERR_PTR(-EFAULT);
-    return (const char __user *)(uintptr_t)value;
+    uint64_t *user_value = memdup_user((const void __user *)entry, sizeof(*user_value));
+    if (IS_ERR(user_value)) return ERR_PTR(PTR_ERR(user_value));
+    uintptr_t value = (uintptr_t)*user_value;
+    kfree(user_value);
+    return (const char __user *)value;
 }
 
 int set_user_arg_ptr(void *a0, void *a1, int nr, uintptr_t val)
