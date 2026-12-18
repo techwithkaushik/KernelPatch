@@ -510,11 +510,11 @@ int supercall_install()
                   ? hook_compat_syscalln_gated(compat_supercall_nr, 6, before, 0, 0)
                   : hook_compat_syscalln(compat_supercall_nr, 6, before, 0, 0);
         if (err) {
-            log_boot("install compat supercall hook error: %d\\n", err);
+            log_boot("install compat supercall hook error: %d\n", err);
             rc = err;
             goto out;
         }
-        log_boot("compat supercall hook installed for syscall %d\\n", compat_supercall_nr);
+        log_boot("compat supercall hook installed for syscall %d\n", compat_supercall_nr);
     }
 out:
     return rc;
