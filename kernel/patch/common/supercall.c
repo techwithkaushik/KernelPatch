@@ -494,10 +494,6 @@ int supercall_install()
 {
     int rc = 0;
 
-    /* Native userspace (including 64-bit Android) uses the native syscall
-     * table. A 32-bit Manager running on an arm64 kernel enters through the
-     * compat syscall table instead, so both paths must dispatch to the same
-     * supercall handler. */
     hook_err_t err = syscall_hook_dispatch_can_skip()
                          ? hook_syscalln_gated(__NR_supercall, 6, before, 0, 0)
                          : hook_syscalln(__NR_supercall, 6, before, 0, 0);
@@ -514,11 +510,11 @@ int supercall_install()
                   ? hook_compat_syscalln_gated(compat_supercall_nr, 6, before, 0, 0)
                   : hook_compat_syscalln(compat_supercall_nr, 6, before, 0, 0);
         if (err) {
-            log_boot("install compat supercall hook error: %d\n", err);
+            log_boot("install compat supercall hook error: %d\\n", err);
             rc = err;
             goto out;
         }
-        log_boot("compat supercall hook installed for syscall %d\n", compat_supercall_nr);
+        log_boot("compat supercall hook installed for syscall %d\\n", compat_supercall_nr);
     }
 out:
     return rc;
