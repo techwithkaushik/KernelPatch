@@ -173,21 +173,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Build the legacy Android SU/KPM command-line tool for the same 32-bit
-      # userspace ABI. APatch's upstream patch engine packages this executable.
-      - name: Build kpatch-android-arm32
+      # Keep the existing ARM32 compatibility CLI asset: APatch uses it as
+      # a fallback root-shell launcher when the native supercall path is unavailable.
+      - name: Preserve ARM32 kpatch compatibility tool
         run: |
           set -euo pipefail
-          NDK=${{ steps.setup-ndk.outputs.ndk-path }}
-          cmake -S user_deprecated -B user_deprecated/build/android-arm32 \
-            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DANDROID_PLATFORM=android-26 \
-            -DANDROID_ABI=armeabi-v7a \
-            -DKP_BUILD_ANDROID_USERSPACE=ON
-          cmake --build user_deprecated/build/android-arm32 --target kpatch --parallel
-          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" user_deprecated/build/android-arm32/kpatch
-          cp user_deprecated/build/android-arm32/kpatch tools/build/android-arm32/kpatch-android-arm32
+          mkdir -p tools/build/android-arm32
+          VERSION="${{ steps.parse_version.outputs.VERSION }}"
+          curl --fail --location --retry 3 --retry-all-errors \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/kpatch-android-arm32" \
+            --output tools/build/android-arm32/kpatch-android-arm32
+          test -s tools/build/android-arm32/kpatch-android-arm32
 
       - name: Build kptools
         run: |
