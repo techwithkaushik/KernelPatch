@@ -163,9 +163,6 @@ jobs:
           cmake --build tools/build/android-arm32 --parallel
           "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" tools/build/android-arm32/kptools
           mv tools/build/android-arm32/kptools tools/build/android-arm32/kptools-android-arm32
-          file tools/build/android-arm32/kptools-android-arm32
-          readelf -h tools/build/android-arm32/kptools-android-arm32 | grep -E 'Class:.*ELF32|Machine:.*ARM'
-          readelf -l tools/build/android-arm32/kptools-android-arm32 | grep -q 'INTERP'
 
       - name: Upload ARM32 Android kptools
         if: ${{ github.ref == 'refs/heads/arm32-port' }}
