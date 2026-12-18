@@ -11,7 +11,6 @@ on:
       - "kernel/arch/arm/**"
       - "kernel/include/**"
       - "tools/**"
-      - "user_deprecated/**"
       - "version"
   workflow_call:
   workflow_dispatch:
@@ -36,13 +35,6 @@ jobs:
           VERSION="$MAJOR.$MINOR.$PATCH"
           echo "Generated Version: $VERSION"
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-      - name: Restore repository signing keystore
-        id: keystore
-        uses: timheuer/base64-to-file@v2.0
-        with:
-          fileName: dev_keystore.jks
-          encodedString: ${{ secrets.SIGNING_KEYSTORE }}
-
       - name: Install Compiler
         run: |
           curl -o arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz
