@@ -1786,6 +1786,7 @@ static void before_openat(hook_fargs4_t *args, void *udata)
         return;
     }
 
+    replaced = 1;
     const char *origin_rc = ORIGIN_RC_FILES[args->local.data3 - 1];
 
     loff_t ori_len = 0;
@@ -1831,10 +1832,6 @@ static void before_openat(hook_fargs4_t *args, void *udata)
     args->local.data0 = 1;
     args->local.data1 = syscall_argn(args, 1);
     set_syscall_argn(args, 1, sp);
-    /* Mark complete only after the replacement is ready and the syscall
-     * argument has been redirected. Failed attempts must remain retryable. */
-    replaced = 1;
-    args->local.data2 = 1;
     log_boot("redirect rc file stack: %llx\n", sp);
 
 free:
@@ -1842,6 +1839,7 @@ free:
     kvfree(ori_rc_data);
 
 out:
+    args->local.data2 = 1;
     return;
 }
 
