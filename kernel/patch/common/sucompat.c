@@ -550,10 +550,10 @@ int su_compat_init()
 
 #ifdef ANDROID
     // default shell
-    su_add_allow_uid(2000, 0, all_allow_sctx);
     if (!all_allow_sctx[0]) {
         strcpy(all_allow_sctx, ALL_ALLOW_SCONTEXT_MAGISK);
     }
+    su_add_allow_uid(2000, 0, all_allow_sctx);
     su_add_allow_uid(0, 0, all_allow_sctx);
 #endif
 
