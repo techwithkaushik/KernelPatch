@@ -51,8 +51,6 @@ void print_usage(char **argv)
         "  -l, --list                       Print all patch informations of kernel image if (-i) specified.\n"
         "                                   Print extra item informations if (-M) specified.\n"
         "                                   Print KernelPatch image informations if (-k) specified.\n"
-        "Detect kernel ABI: detect-arch <kernel> (supports gzip)\n"
-        "Detect kpimg ABI: detect-kpimg-arch <kpimg>\n"
         "Unpack kernel: unpack <boot.img>\n"
         "  Repack Kernel: repack <boot.img> [-i kernel] [-o new-boot.img] [-c cert] [-k key] [--avb-key key] [--avb-algo algo]\n"
         "  Verify AVB 2.0: avb-verify <boot.img>\n"
@@ -417,50 +415,10 @@ static int handle_repack(const char *prog, int argc, char *argv[])
     return repack_bootimg_signed(orig_boot, kernel_path, out_path, sign_active ? &sign_opts : NULL);
 }
 
-static int handle_detect_arch(const char *path)
-{
-    char *image = NULL;
-    int image_len = 0;
-    read_file(path, &image, &image_len);
-    if (!image || image_len <= 0) {
-        tools_loge("cannot read kernel image: %s\n", path ? path : "(null)");
-        free(image);
-        return 1;
-    }
-    kernel_arch_t arch = detect_kernel_arch(image, image_len);
-    free(image);
-    if (arch == KERNEL_ARCH_ARM32) { puts("arm32"); return 0; }
-    if (arch == KERNEL_ARCH_ARM64) { puts("arm64"); return 0; }
-    puts("unknown");
-    return 2;
-}
-
-static int handle_detect_kpimg_arch(const char *path)
-{
-    char *image = NULL;
-    int image_len = 0;
-    read_file(path, &image, &image_len);
-    if (!image || image_len <= 0) {
-        tools_loge("cannot read KernelPatch image: %s\\n", path ? path : "(null)");
-        free(image);
-        return 1;
-    }
-    kernel_arch_t arch = detect_kpimg_arch(image, image_len);
-    free(image);
-    if (arch == KERNEL_ARCH_ARM32) { puts("arm32"); return 0; }
-    if (arch == KERNEL_ARCH_ARM64) { puts("arm64"); return 0; }
-    puts("unknown");
-    return 2;
-}
-
 int main(int argc, char *argv[])
 {
     version = (MAJOR << 16) + (MINOR << 8) + PATCH;
     program_name = argv[0];
-    if (argc == 3 && strcmp(argv[1], "detect-arch") == 0)
-        return handle_detect_arch(argv[2]);
-    if (argc == 3 && strcmp(argv[1], "detect-kpimg-arch") == 0)
-        return handle_detect_kpimg_arch(argv[2]);
     if (argc >= 2 && strcmp(argv[1], "dump-ota") == 0) {
         return handle_dump_ota(argv[0], argc - 1, argv + 1);
     }
