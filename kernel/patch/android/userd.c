@@ -1850,7 +1850,6 @@ static void after_openat(hook_fargs4_t *args, void *udata)
         log_boot("redirect rc file open result: %ld\n", (long)args->ret);
     }
     if (args->local.data2) {
-        /* The first successful redirect may have arrived through either ABI. */
         unhook_syscalln(__NR_openat, before_openat, after_openat);
         unhook_compat_syscalln(322, before_openat, after_openat);
     }
