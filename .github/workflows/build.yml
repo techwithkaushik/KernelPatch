@@ -173,6 +173,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Build the legacy Android SU/KPM command-line tool for the same 32-bit
+      # userspace ABI. APatch's upstream patch engine packages this executable.
+      - name: Build kpatch-android-arm32
+        run: |
+          set -euo pipefail
+          NDK=${{ steps.setup-ndk.outputs.ndk-path }}
+          cmake -S user_deprecated -B user_deprecated/build/android-arm32 \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_ABI=armeabi-v7a \
+            -DKP_BUILD_ANDROID_USERSPACE=ON
+          cmake --build user_deprecated/build/android-arm32 --target kpatch --parallel
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" user_deprecated/build/android-arm32/kpatch
+          cp user_deprecated/build/android-arm32/kpatch tools/build/android-arm32/kpatch-android-arm32
+
       - name: Build kptools
         run: |
           export ANDROID=1
@@ -242,6 +258,7 @@ jobs:
             kpuser.zip
             tools/build/android/kptools-android
             tools/build/android-arm32/kptools-android-arm32
+            tools/build/android-arm32/kpatch-android-arm32
             tools/build/kptools-linux
             tools/build/kptools-linux-zig
             tools/build/kptools-mac
