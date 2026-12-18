@@ -1,4 +1,4 @@
-ARM_BUILD_GOALS := all kpimg kpimg.elf arm32-backend-check
+ARM_BUILD_GOALS := all kpimg kpimg.elf
 ifeq ($(strip $(MAKECMDGOALS)),)
     NEED_ARM_BUILD := 1
 else ifneq ($(filter $(ARM_BUILD_GOALS),$(MAKECMDGOALS)),)
@@ -25,23 +25,6 @@ X86_OBJCOPY ?= objcopy
 # Object files are per-arch; keep the x86 tree out of the way so switching
 # between the two builds never reuses a foreign object.
 X86_OBJDIR := .x86obj
-
-# ---- AArch32 backend compile check ---------------------------------------
-# This intentionally validates only the isolated ARMv7 backend objects. The
-# complete kpimg bootstrap/linker path is still AArch64-specific and must not
-# be advertised as an ARM32 image build yet.
-ARM32_CC := $(TARGET_COMPILE)gcc
-ARM32_OBJDIR := .arm32obj
-ARM32_CFLAGS := -Wall -Wextra -fno-builtin -std=gnu11 -nostdinc -g
-ARM32_CFLAGS += -march=armv7-a -marm -mfloat-abi=soft -DCONFIG_ARM32
-ARM32_INCLUDE := -I. -Iinclude -Ipatch/include -Ilinux -Ilinux/include \
-                 -Ilinux/arch/arm/include -Ilinux/tools/arch/arm64/include
-ARM32_SRCS := base/setup.c base/puff/puff.c arch/arm/setup_prepare.c arch/arm/mmu.c arch/arm/pgtable_walk.c arch/arm/pgtable_update.c arch/arm/pgtable_memory.c arch/arm/pgtable_alloc.c arch/arm/insn.c \
-              arch/arm/insn_reloc.c arch/arm/hook_patch.c arch/arm/hook_dispatch.c arch/arm/setup1.S \
-              arch/arm/cache.S arch/arm/puff/setjmp.S arch/arm/setup_primitives.S \
-              arch/arm/atomic_check.c arch/arm/abi_layout_check.c
-ARM32_OBJS := $(patsubst %.c,$(ARM32_OBJDIR)/%.o,$(filter %.c,$(ARM32_SRCS))) \
-              $(patsubst %.S,$(ARM32_OBJDIR)/%.o,$(filter %.S,$(ARM32_SRCS)))
 
 CFLAGS += -Wall -fno-builtin -std=gnu11 -nostdinc -mgeneral-regs-only -ffixed-x18
 CFLAGS += -g
@@ -167,20 +150,7 @@ hdr:
 
 x86: hdr ${X86_TARGET}
 
-
-$(ARM32_OBJDIR)/%.o: %.c
-	@mkdir -p $(dir $@)
-	$(ARM32_CC) $(ARM32_CFLAGS) $(ARM32_INCLUDE) -c -o $@ $<
-
-$(ARM32_OBJDIR)/%.o: %.S
-	@mkdir -p $(dir $@)
-	$(ARM32_CC) $(ARM32_CFLAGS) $(ARM32_INCLUDE) -c -o $@ $<
-
-.PHONY: arm32-backend-check
-arm32-backend-check: $(ARM32_OBJS)
-	@echo "ARM32 backend objects compiled successfully (not a kpimg build)."
-
 .PHONY: clean
 clean:
-	rm -rf kpimg kpimg.elf kpimg-x86 kpimg-x86.elf $(X86_OBJDIR) $(ARM32_OBJDIR)
+	rm -rf kpimg kpimg.elf kpimg-x86 kpimg-x86.elf $(X86_OBJDIR)
 	find . -name '*.o' | xargs rm -f
