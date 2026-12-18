@@ -43,34 +43,6 @@ jobs:
           fileName: dev_keystore.jks
           encodedString: ${{ secrets.SIGNING_KEYSTORE }}
 
-      - name: Configure trusted APatch manager certificate
-        env:
-          KEYSTORE_FILE: ${{ steps.keystore.outputs.filePath }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          test -s "$KEYSTORE_FILE"
-          CERT_SHA256="$(keytool -exportcert -keystore "$KEYSTORE_FILE" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" | sha256sum | awk '{print $1}')"
-          python3 - "$CERT_SHA256" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          digest = sys.argv[1].strip().lower()
-          if not re.fullmatch(r"[0-9a-f]{64}", digest):
-              raise SystemExit("Invalid signing certificate SHA-256 digest")
-          values = ", ".join("0x" + digest[i:i+2] for i in range(0, 64, 2))
-          path = Path("kernel/patch/android/userd.c")
-          source = path.read_text()
-          pattern = re.compile(r'("me\.bmax\.apatch",\s*\{)\s*.*?(\}\s*\})', re.S)
-          updated, count = pattern.subn(lambda m: m.group(1) + "\n            " + values + "\n        " + m.group(2), source, count=1)
-          if count != 1:
-              raise SystemExit("Could not uniquely locate me.bmax.apatch trusted certificate entry")
-          path.write_text(updated)
-          print("Configured me.bmax.apatch trusted certificate SHA-256:", digest)
-          PY
-
       - name: Install Compiler
         run: |
           curl -o arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/12.2.rel1/binrel/arm-gnu-toolchain-12.2.rel1-x86_64-aarch64-none-elf.tar.xz
