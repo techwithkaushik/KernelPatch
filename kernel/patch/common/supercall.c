@@ -502,7 +502,7 @@ int supercall_install()
                          ? hook_syscalln_gated(__NR_supercall, 6, before, 0, 0)
                          : hook_syscalln(__NR_supercall, 6, before, 0, 0);
     if (err) {
-        log_boot("install native supercall hook error: %d\\n", err);
+        log_boot("install native supercall hook error: %d\n", err);
         rc = err;
         goto out;
     }
