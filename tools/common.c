@@ -26,8 +26,7 @@ int b(uint32_t *buf, uint64_t from, uint64_t to)
 
 int32_t relo_branch_func(const char *img, int32_t func_offset)
 {
-    uint32_t inst;
-    memcpy(&inst, img + func_offset, sizeof(inst));
+    uint32_t inst = *(uint32_t *)(img + func_offset);
     int32_t relo_offset = func_offset;
     if (INSN_IS_B(inst)) {
         uint64_t imm26 = bits32(inst, 25, 0);
@@ -40,87 +39,28 @@ int32_t relo_branch_func(const char *img, int32_t func_offset)
 
 void read_file_align(const char *path, char **con, int *out_len, int align)
 {
-    if (!path || !con || !out_len || align <= 0) {
-        tools_loge_exit("invalid read_file_align arguments\n");
-    }
-
     FILE *fp = fopen(path, "rb");
     if (!fp) tools_log_errno_exit("open file %s\n", path);
-
-    if (fseek(fp, 0, SEEK_END) != 0) {
-        int saved_errno = errno ? errno : EIO;
-        fclose(fp);
-        errno = saved_errno;
-        tools_log_errno_exit("seek file %s\n", path);
-    }
-
-    long file_len = ftell(fp);
-    if (file_len < 0 || (uint64_t)file_len > (uint64_t)INT32_MAX) {
-        fclose(fp);
-        tools_loge_exit("file %s is too large or its size cannot be determined\n", path);
-    }
-
-    if (fseek(fp, 0, SEEK_SET) != 0) {
-        int saved_errno = errno ? errno : EIO;
-        fclose(fp);
-        errno = saved_errno;
-        tools_log_errno_exit("rewind file %s\n", path);
-    }
-
-    int len = (int)file_len;
-    uint64_t aligned_len = align_ceil((uint64_t)len, (uint64_t)align);
-    if (aligned_len > (uint64_t)INT32_MAX || aligned_len > (uint64_t)SIZE_MAX) {
-        fclose(fp);
-        tools_loge_exit("aligned file %s exceeds the supported buffer size\n", path);
-    }
-
-    size_t alloc_len = aligned_len ? (size_t)aligned_len : 1;
-    char *buf = (char *)malloc(alloc_len);
-    if (!buf) {
-        int saved_errno = errno ? errno : ENOMEM;
-        fclose(fp);
-        errno = saved_errno;
-        tools_log_errno_exit("allocate buffer for %s\n", path);
-    }
-
-    size_t readlen = fread(buf, 1, (size_t)len, fp);
-    if (readlen != (size_t)len || ferror(fp)) {
-        free(buf);
-        fclose(fp);
-        tools_loge_exit("short or failed read from file %s\n", path);
-    }
-    if (fclose(fp) != 0) {
-        int saved_errno = errno ? errno : EIO;
-        free(buf);
-        errno = saved_errno;
-        tools_log_errno_exit("close file %s after reading\n", path);
-    }
-
-    memset(buf + len, 0, (size_t)aligned_len - (size_t)len);
+    fseek(fp, 0, SEEK_END);
+    int len = (int)ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    int align_len = (int)align_ceil(len, align);
+    char *buf = (char *)malloc(align_len);
+    memset(buf + len, 0, align_len - len);
+    int readlen = fread(buf, 1, len, fp);
+    if (readlen != len) tools_log_errno_exit("read file %s\n", path);
+    fclose(fp);
     *con = buf;
-    *out_len = (int)aligned_len;
+    *out_len = align_len;
 }
 
 void write_file(const char *path, const char *con, int len, bool append)
 {
-    if (!path || (!con && len != 0) || len < 0) {
-        errno = EINVAL;
-        tools_log_errno_exit("invalid write_file arguments for %s\n", path ? path : "(null)");
-    }
-
     FILE *fout = fopen(path, append ? "ab" : "wb");
     if (!fout) tools_log_errno_exit("open file %s\n", path);
-
-    if (len != 0 && fwrite(con, 1, (size_t)len, fout) != (size_t)len) {
-        int saved_errno = errno ? errno : EIO;
-        fclose(fout);
-        errno = saved_errno;
-        tools_log_errno_exit("write file %s\n", path);
-    }
-    if (fclose(fout) != 0) {
-        if (!errno) errno = EIO;
-        tools_log_errno_exit("close file %s\n", path);
-    }
+    int writelen = fwrite(con, 1, len, fout);
+    if (writelen != len) tools_log_errno_exit("write file %s\n", path);
+    fclose(fout);
 }
 
 int64_t int_unpack(void *ptr, int32_t size, bool is_be)
@@ -131,19 +71,16 @@ int64_t int_unpack(void *ptr, int32_t size, bool is_be)
     int16_t res16;
     switch (size) {
     case 8:
-        memcpy(&res64, ptr, sizeof(res64));
+        res64 = *(int64_t *)ptr;
         return swp ? i64swp(res64) : res64;
     case 4:
-        memcpy(&res32, ptr, sizeof(res32));
+        res32 = *(int32_t *)ptr;
         return swp ? i32swp(res32) : res32;
     case 2:
-        memcpy(&res16, ptr, sizeof(res16));
+        res16 = *(int16_t *)ptr;
         return swp ? i16swp(res16) : res16;
-    default: {
-        int8_t value;
-        memcpy(&value, ptr, sizeof(value));
-        return value;
-    }
+    default:
+        return *(int8_t *)ptr;
     }
 }
 
@@ -155,18 +92,15 @@ uint64_t uint_unpack(void *ptr, int32_t size, bool is_be)
     uint16_t res16;
     switch (size) {
     case 8:
-        memcpy(&res64, ptr, sizeof(res64));
+        res64 = *(uint64_t *)ptr;
         return swp ? u64swp(res64) : res64;
     case 4:
-        memcpy(&res32, ptr, sizeof(res32));
+        res32 = *(uint32_t *)ptr;
         return swp ? u32swp(res32) : res32;
     case 2:
-        memcpy(&res16, ptr, sizeof(res16));
+        res16 = *(uint16_t *)ptr;
         return swp ? u16swp(res16) : res16;
-    default: {
-        uint8_t value;
-        memcpy(&value, ptr, sizeof(value));
-        return value;
-    }
+    default:
+        return *(uint8_t *)ptr;
     }
 }
