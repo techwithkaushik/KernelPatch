@@ -27,18 +27,8 @@ static inline long hash_key_cmd(const char *key, long cmd)
 /// KernelPatch version is greater than or equal to 0x0a05
 static inline long ver_and_cmd(const char *key, long cmd)
 {
-    /*
-     * AArch32 has a 32-bit long and passes syscall arguments as 32-bit
-     * words.  The supercall handler dispatches using the low 16-bit command;
-     * the 0x1158 magic occupies bits 31:16.  The version field in bits 63:32
-     * is only representable by the AArch64 userspace ABI.
-     */
-#if __SIZEOF_LONG__ == 4
-    return (long)(0x11580000u | ((uint32_t)cmd & 0xFFFFu));
-#else
     uint32_t version_code = (MAJOR << 16) + (MINOR << 8) + PATCH;
-    return ((long)version_code << 32) | (0x1158L << 16) | (cmd & 0xFFFF);
-#endif
+    return ((long)version_code << 32) | (0x1158 << 16) | (cmd & 0xFFFF);
 }
 
 static inline long compact_cmd(const char *key, long cmd)
