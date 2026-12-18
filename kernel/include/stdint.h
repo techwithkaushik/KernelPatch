@@ -11,15 +11,8 @@ typedef signed short int16_t;
 typedef unsigned short uint16_t;
 typedef signed int int32_t;
 typedef unsigned int uint32_t;
-#if __SIZEOF_LONG__ == 4
-/* AAPCS32 has 32-bit long; 64-bit integers must use long long. */
-typedef signed long long int64_t;
-typedef unsigned long long uint64_t;
-#else
-/* Preserve the existing LP64 definition used by ARM64 and other 64-bit builds. */
 typedef signed long int64_t;
 typedef unsigned long uint64_t;
-#endif
 
 typedef uint64_t u64;
 typedef int64_t s64;
@@ -33,15 +26,10 @@ typedef int8_t s8;
 typedef long ptrdiff_t;
 
 typedef unsigned long size_t;
-#if __SIZEOF_LONG__ == 4
-typedef int ssize_t;
-typedef long long intmax_t;
-typedef unsigned long long uintmax_t;
-#else
 typedef long ssize_t;
+typedef unsigned long uintptr_t;
+
 typedef long intmax_t;
 typedef unsigned long uintmax_t;
-#endif
-typedef unsigned long uintptr_t;
 
 #endif
