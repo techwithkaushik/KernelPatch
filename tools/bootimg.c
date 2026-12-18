@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
-#include <limits.h>
 #include <string.h>
 #include <zlib.h>
 #include <sys/stat.h>
@@ -101,66 +100,37 @@ static int find_dtb_offset(const uint8_t *buf, unsigned int sz) {
     const uint8_t *curr = buf;
     const uint8_t *end = buf + sz;
 
-    while ((size_t)(end - curr) >= sizeof(struct fdt_header)) {
-        curr = memmem(curr, (size_t)(end - curr), DTB_MAGIC, 4);
+    while (curr < end - sizeof(struct fdt_header)) {
+        curr = memmem(curr, end - curr, DTB_MAGIC, 4);
         if (curr == NULL) return -1;
 
-        size_t remaining = (size_t)(end - curr);
-        if (remaining < sizeof(struct fdt_header))
-            return -1;
-
-        struct fdt_header fdt_hdr;
-        /* Boot images may place the DTB at an unaligned byte offset. */
-        memcpy(&fdt_hdr, curr, sizeof(fdt_hdr));
-        uint32_t totalsize = fdt32_to_cpu(fdt_hdr.totalsize);
-        uint32_t off_dt_struct = fdt32_to_cpu(fdt_hdr.off_dt_struct);
-        if (totalsize > remaining || totalsize <= 0x48 ||
-            off_dt_struct > totalsize - sizeof(uint32_t)) {
+        struct fdt_header *fdt_hdr = (struct fdt_header *)curr;
+        uint32_t totalsize = fdt32_to_cpu(fdt_hdr->totalsize);
+        uint32_t off_dt_struct = fdt32_to_cpu(fdt_hdr->off_dt_struct);
+        if (totalsize > (uint32_t)(end - curr) || totalsize <= 0x48) {
             curr += 4;
             continue;
         }
 
-        /* FDT_BEGIN_NODE (0x00000001), read without unaligned access. */
-        uint32_t tag;
-        memcpy(&tag, curr + off_dt_struct, sizeof(tag));
-        if (fdt32_to_cpu(tag) == 0x00000001)
-            return (int)(curr - buf);
-
+        //  FDT_BEGIN_NODE (0x00000001)
+        if (curr + off_dt_struct + 4 <= end) {
+            uint32_t *tag = (uint32_t *)(curr + off_dt_struct);
+            if (fdt32_to_cpu(*tag) == 0x00000001) {
+                return (int)(curr - buf);
+            }
+        }
         curr += 4;
     }
     return -1;
 }
 
 int write_data_to_file(const char *path, const void *data, size_t size) {
-    if (!path || (!data && size != 0)) {
-        errno = EINVAL;
-        return -1;
-    }
-
     FILE *fp = fopen(path, "wb");
     if (!fp) return -1;
-
-    int rc = 0;
-    int saved_errno = 0;
-    if (size != 0 && fwrite(data, 1, size, fp) != size) {
-        rc = -1;
-        saved_errno = errno ? errno : EIO;
-    }
-    if (rc == 0 && fflush(fp) != 0) {
-        rc = -1;
-        saved_errno = errno ? errno : EIO;
-    }
-    if (fclose(fp) != 0 && rc == 0) {
-        rc = -1;
-        saved_errno = errno ? errno : EIO;
-    }
-
-    if (rc == 0 && chmod(path, 0644) != 0) {
-        rc = -1;
-        saved_errno = errno ? errno : EIO;
-    }
-    if (rc != 0) errno = saved_errno;
-    return rc;
+    fwrite(data, 1, size, fp);
+    fclose(fp);
+    chmod(path, 0644);
+    return 0;
 }
 
 int compress_raw_deflate(const uint8_t *in_data, int in_len, uint8_t **out_data, int *out_len) {
@@ -191,40 +161,27 @@ int compress_raw_deflate(const uint8_t *in_data, int in_len, uint8_t **out_data,
 }
 
 int compress_gzip(const uint8_t *in_data, size_t in_size, uint8_t **out_data, uint32_t *out_size) {
-    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > UINT_MAX)
-        return -1;
-    *out_data = NULL;
-    *out_size = 0;
-
     z_stream strm = {0};
-    if (deflateInit2(&strm, 9, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+    if (deflateInit2(&strm, 9, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) 
         return -1;
 
-    uLong bound = deflateBound(&strm, (uLong)in_size);
-    if (bound == 0 || bound > (uLong)INT32_MAX) {
-        deflateEnd(&strm);
-        return -1;
-    }
-    uint8_t *out = malloc((size_t)bound);
-    if (!out) {
-        deflateEnd(&strm);
-        return -1;
-    }
+    uint32_t max_out_size = deflateBound(&strm, in_size);
+    *out_data = malloc(max_out_size);
+    if (!*out_data) { deflateEnd(&strm); return -1; }
 
     strm.next_in = (Bytef *)in_data;
-    strm.avail_in = (uInt)in_size;
-    strm.next_out = out;
-    strm.avail_out = (uInt)bound;
+    strm.avail_in = in_size;
+    strm.next_out = *out_data;
+    strm.avail_out = max_out_size;
 
     int ret = deflate(&strm, Z_FINISH);
-    if (ret != Z_STREAM_END || strm.total_out > (uLong)UINT32_MAX) {
-        free(out);
+    if (ret != Z_STREAM_END) {
+        free(*out_data);
         deflateEnd(&strm);
         return -2;
     }
 
-    *out_data = out;
-    *out_size = (uint32_t)strm.total_out;
+    *out_size = strm.total_out;
     deflateEnd(&strm);
     return 0;
 }
@@ -262,57 +219,36 @@ int decompress_gzip(const uint8_t *in_data, size_t in_size, const char *out_path
 
 static int decompress_gzip_to_mem(const uint8_t *in_data, size_t in_size, uint8_t **out_data, uint32_t *out_size)
 {
-    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > UINT_MAX)
-        return -1;
-
-    *out_data = NULL;
-    *out_size = 0;
-
     z_stream strm = { 0 };
     strm.next_in = (Bytef *)in_data;
-    strm.avail_in = (uInt)in_size;
+    strm.avail_in = in_size;
 
     if (inflateInit2(&strm, 16 + MAX_WBITS) != Z_OK) return -1;
 
-    const size_t max_output = (size_t)INT32_MAX;
-    size_t cap = 64 * 1024;
+    size_t cap = 64 * 1024 * 1024;
     uint8_t *out = malloc(cap);
     if (!out) {
         inflateEnd(&strm);
         return -1;
     }
     size_t out_off = 0;
-    int ret = Z_OK;
 
-    while (ret != Z_STREAM_END) {
-        uint8_t chunk[40960];
-        strm.next_out = chunk;
-        strm.avail_out = (uInt)sizeof(chunk);
+    uint8_t out_buf[40960]; // 40KB buffer
+    int ret;
+    do {
+        strm.next_out = out_buf;
+        strm.avail_out = sizeof(out_buf);
         ret = inflate(&strm, Z_NO_FLUSH);
-        if (ret != Z_OK && ret != Z_STREAM_END) {
+        if (ret < 0 && ret != Z_STREAM_END) {
             tools_logi("Error: Gzip inflate failed (err: %d)\n", ret);
             free(out);
             inflateEnd(&strm);
             return -2;
         }
-
-        size_t have = sizeof(chunk) - strm.avail_out;
-        if (have > max_output - out_off) {
-            tools_loge("Gzip output exceeds the supported 32-bit kernel buffer size\n");
-            free(out);
-            inflateEnd(&strm);
-            return -1;
-        }
-        size_t needed = out_off + have;
-        if (needed > cap) {
-            size_t new_cap = cap;
-            while (new_cap < needed) {
-                if (new_cap > max_output / 2) {
-                    new_cap = max_output;
-                    break;
-                }
-                new_cap *= 2;
-            }
+        size_t have = sizeof(out_buf) - strm.avail_out;
+        if (out_off + have > cap) {
+            size_t new_cap = cap * 2;
+            while (new_cap < out_off + have) new_cap *= 2;
             uint8_t *tmp = realloc(out, new_cap);
             if (!tmp) {
                 free(out);
@@ -322,16 +258,9 @@ static int decompress_gzip_to_mem(const uint8_t *in_data, size_t in_size, uint8_
             out = tmp;
             cap = new_cap;
         }
-        if (have) memcpy(out + out_off, chunk, have);
-        out_off = needed;
-
-        if (ret != Z_STREAM_END && strm.avail_in == 0 && have == 0) {
-            tools_loge("Truncated gzip kernel stream\n");
-            free(out);
-            inflateEnd(&strm);
-            return -2;
-        }
-    }
+        memcpy(out + out_off, out_buf, have);
+        out_off += have;
+    } while (ret != Z_STREAM_END);
 
     inflateEnd(&strm);
     *out_data = out;
@@ -369,14 +298,10 @@ static int parse_lz4_header(const compress_head *head, LZ4F_preferences_t *prefs
     return 0;
 }
 
-int compress_lz4(const uint8_t *in_data, size_t in_size,
-                 uint8_t **out_data, uint32_t *out_size,
+int compress_lz4(const uint8_t *in_data, size_t in_size, 
+                 uint8_t **out_data, uint32_t *out_size, 
                  compress_head k_head) {
-    if (!in_data || !out_data || !out_size || in_size == 0 || in_size > (size_t)INT32_MAX)
-        return -1;
-    *out_data = NULL;
-    *out_size = 0;
-
+    
     LZ4F_preferences_t prefs;
     int ret = parse_lz4_header(&k_head, &prefs);
     if (ret < 0) {
@@ -385,20 +310,20 @@ int compress_lz4(const uint8_t *in_data, size_t in_size,
     
 
     size_t max_out_size = LZ4F_compressFrameBound(in_size, &prefs);
-    if (max_out_size == 0 || max_out_size > (size_t)INT32_MAX)
+    
+    *out_data = (uint8_t *)malloc(max_out_size);
+    if (!*out_data) {
         return -1;
-
-    uint8_t *out = (uint8_t *)malloc(max_out_size);
-    if (!out) return -1;
-
-    size_t compressed_size = LZ4F_compressFrame(out, max_out_size, in_data, in_size, &prefs);
-    if (LZ4F_isError(compressed_size) || compressed_size == 0 ||
-        compressed_size > UINT32_MAX) {
-        free(out);
-        return -2;
     }
 
-    *out_data = out;
+    size_t compressed_size = LZ4F_compressFrame(*out_data, max_out_size, 
+                                                in_data, in_size, &prefs);
+    
+    if (LZ4F_isError(compressed_size)) {
+        free(*out_data);
+        return -2;
+    }
+    
     *out_size = (uint32_t)compressed_size;
     return 0;
 }
@@ -409,26 +334,19 @@ int compress_lz4_le(
     uint32_t *out_size,
     compress_head k_head
 ) {
-    (void)k_head;
-    if (!in_data || !out_data || !out_size || in_size == 0 ||
-        in_size > (size_t)INT32_MAX)
-        return -1;
-    *out_data = NULL;
-    *out_size = 0;
 
-    size_t max_blocks = (in_size - 1) / LZ4_BLOCK_SIZE + 1;
+    size_t max_blocks =
+        (in_size + LZ4_BLOCK_SIZE - 1) / LZ4_BLOCK_SIZE;
     // uint32_t max_blocks_1 =
     //   ((uint32_t)k_head.magic[4])
     // | ((uint32_t)k_head.magic[5] << 8)
     // | ((uint32_t)k_head.magic[6] << 16)
     // | ((uint32_t)k_head.magic[7] << 24);
     tools_logi("Calculated max blocks: %zu\n", max_blocks);
-    size_t per_block = sizeof(uint32_t) + (size_t)LZ4_compressBound(LZ4_BLOCK_SIZE);
-    if (per_block == 0 || max_blocks > (SIZE_MAX - sizeof(uint32_t)) / per_block)
-        return -1;
-    size_t max_out = sizeof(uint32_t) + max_blocks * per_block;
-    if (max_out > (size_t)INT32_MAX)
-        return -1;
+    size_t max_out =
+        sizeof(uint32_t) +                         // MAGIC
+        max_blocks * (sizeof(uint32_t) +           // block header
+        LZ4_compressBound(LZ4_BLOCK_SIZE));
 
     uint8_t *out = malloc(max_out);
     if (!out) {
@@ -476,10 +394,6 @@ int compress_lz4_le(
         in_off += chunk_size;
     }
 
-    if (out_off == 0 || out_off > max_out || out_off > UINT32_MAX) {
-        free(out);
-        return -3;
-    }
     *out_data = out;
     *out_size = (uint32_t)out_off;
     return 0;
@@ -516,136 +430,81 @@ int compress_lz4_le(
 //     return 0;
 // }
 
-static int decompress_xz_stream(const uint8_t *src, size_t src_size,
-                                uint8_t **dst_out, uint32_t *dst_size_out)
-{
-    if (!src || !dst_out || !dst_size_out || src_size == 0 ||
-        src_size > (size_t)INT32_MAX)
-        return -1;
-    *dst_out = NULL;
-    *dst_size_out = 0;
+int decompress_xz(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize) {
 
     xz_crc32_init();
 
-    /* Bound the LZMA2 history allocation independently from total output. */
-    const uint32_t max_dictionary = 64U * 1024U * 1024U;
-    struct xz_dec *decoder = xz_dec_init(XZ_DYNALLOC, max_dictionary);
-    if (!decoder) {
-        tools_loge("Cannot initialize bounded XZ decoder\n");
+
+    struct xz_dec *s = xz_dec_init(XZ_SINGLE, 0);
+    if (s == NULL) return -1;
+
+
+    uint32_t dstCapacity = 128 * 1024 * 1024;
+    *dst = (uint8_t *)malloc(dstCapacity);
+    if (!*dst) {
+        xz_dec_end(s);
         return -1;
     }
 
-    const size_t chunk_size = 64U * 1024U;
-    uint8_t *chunk = malloc(chunk_size);
-    size_t capacity = chunk_size;
-    uint8_t *output = malloc(capacity);
-    if (!chunk || !output) {
-        free(chunk);
-        free(output);
-        xz_dec_end(decoder);
+    struct xz_buf b;
+    b.in = src;
+    b.in_pos = 0;
+    b.in_size = srcSize;
+    b.out = *dst;
+    b.out_pos = 0;
+    b.out_size = dstCapacity;
+    enum xz_ret ret = xz_dec_run(s, &b);
+
+    if (ret != XZ_STREAM_END) {
+        tools_loge("XZ Decompression failed: %d\n", ret);
+        free(*dst);
+        xz_dec_end(s);
         return -1;
     }
 
-    struct xz_buf buffer = {
-        .in = src,
-        .in_pos = 0,
-        .in_size = src_size,
-        .out = chunk,
-        .out_pos = 0,
-        .out_size = chunk_size
-    };
-
-    size_t output_size = 0;
-    enum xz_ret ret = XZ_OK;
-    int failed = 0;
-    while (ret != XZ_STREAM_END) {
-        size_t old_in_pos = buffer.in_pos;
-        buffer.out = chunk;
-        buffer.out_pos = 0;
-        buffer.out_size = chunk_size;
-
-        ret = xz_dec_run(decoder, &buffer);
-        size_t produced = buffer.out_pos;
-
-        if (produced > (size_t)INT32_MAX - output_size) {
-            tools_loge("XZ output exceeds the supported 32-bit kernel buffer size\n");
-            failed = 1;
-            break;
-        }
-
-        size_t required = output_size + produced;
-        if (required > capacity) {
-            size_t new_capacity = capacity;
-            while (new_capacity < required) {
-                if (new_capacity > (size_t)INT32_MAX / 2) {
-                    new_capacity = (size_t)INT32_MAX;
-                    break;
-                }
-                new_capacity *= 2;
-            }
-            if (new_capacity < required) {
-                failed = 1;
-                break;
-            }
-            uint8_t *tmp = realloc(output, new_capacity);
-            if (!tmp) {
-                failed = 1;
-                break;
-            }
-            output = tmp;
-            capacity = new_capacity;
-        }
-
-        if (produced) {
-            memcpy(output + output_size, chunk, produced);
-            output_size = required;
-        }
-
-        if (ret == XZ_UNSUPPORTED_CHECK) {
-            tools_loge("XZ stream uses an unsupported integrity check; continuing without verification\n");
-            ret = XZ_OK;
-        } else if (ret != XZ_OK && ret != XZ_STREAM_END) {
-            tools_loge("XZ decompression failed: %d\n", ret);
-            failed = 1;
-            break;
-        }
-
-        if (ret != XZ_STREAM_END && old_in_pos == buffer.in_pos && produced == 0) {
-            tools_loge("Truncated or stalled XZ stream\n");
-            failed = 1;
-            break;
-        }
-    }
-
-    free(chunk);
-    xz_dec_end(decoder);
-    if (failed || ret != XZ_STREAM_END) {
-        free(output);
-        return -1;
-    }
-
-    *dst_out = output;
-    *dst_size_out = (uint32_t)output_size;
+    *dstSize = (uint32_t)b.out_pos;
+    xz_dec_end(s);
     return 0;
 }
 
-int decompress_xz(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize)
-{
-    return decompress_xz_stream(src, srcSize, dst, dstSize);
-}
+int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize) {
+    xz_crc32_init();
 
-int decompress_lzma(const uint8_t *src, size_t srcSize, uint8_t **dst, uint32_t *dstSize)
-{
-    int rc = decompress_xz_stream(src, srcSize, dst, dstSize);
-    if (rc != 0)
-        tools_loge("Legacy LZMA decompression failed (XZ-embedded format support)\n");
-    return rc;
+    struct xz_dec *s = xz_dec_init(XZ_SINGLE, 0);
+    if (!s) return -1;
+
+    uint32_t dstCapacity = 128 * 1024 * 1024; 
+    *dst = (uint8_t *)malloc(dstCapacity);
+    if (!*dst) {
+        xz_dec_end(s);
+        return -1;
+    }
+
+    struct xz_buf b;
+    b.in = src;
+    b.in_pos = 0;
+    b.in_size = srcSize;
+    b.out = *dst;
+    b.out_pos = 0;
+    b.out_size = dstCapacity;
+
+    enum xz_ret ret = xz_dec_run(s, &b);
+
+    if (ret != XZ_STREAM_END) {
+        tools_loge("Your xz-embedded version only supports XZ container (Method 6).\n");
+        free(*dst);
+        xz_dec_end(s);
+        return -1;
+    }
+
+    *dstSize = (uint32_t)b.out_pos;
+    xz_dec_end(s);
+    return 0;
 }
 
 int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, uint32_t *out_size, int *method_out)
 {
-    if (!data || !out_data || !out_size || size < sizeof(compress_head) || size > (size_t)INT32_MAX)
-        return -1;
+    if (size < 4) return -1;
     *out_data = NULL;
     *out_size = 0;
 
@@ -667,92 +526,28 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
 
     if (method == 2) {
         tools_logi(" Detected LZ4 Frame. Decompressing with lz4frame...\n");
-        LZ4F_decompressionContext_t dctx = NULL;
-        size_t create_rc = LZ4F_createDecompressionContext(&dctx, LZ4F_VERSION);
-        if (LZ4F_isError(create_rc)) {
-            tools_loge("Cannot create LZ4 decompression context: %s\n",
-                       LZ4F_getErrorName(create_rc));
-            return -1;
-        }
+        LZ4F_decompressionContext_t dctx;
+        LZ4F_createDecompressionContext(&dctx, LZ4F_VERSION);
 
-        const size_t chunk_size = 64 * 1024;
-        uint8_t *chunk = malloc(chunk_size);
-        size_t out_cap = chunk_size;
-        uint8_t *dst = malloc(out_cap);
-        if (!chunk || !dst) {
-            free(chunk);
+        size_t dstCapacity = 64 * 1024 * 1024;
+        void *dst = malloc(dstCapacity);
+        if (!dst) return -1;
+
+        size_t consumedSize = size;
+        size_t producedSize = dstCapacity;
+
+        size_t ret = LZ4F_decompress(dctx, dst, &producedSize, data, &consumedSize, NULL);
+
+        if (LZ4F_isError(ret)) {
+            tools_loge("LZ4 Decompression failed: %s\n", LZ4F_getErrorName(ret));
             free(dst);
             LZ4F_freeDecompressionContext(dctx);
             return -1;
         }
-
-        size_t src_pos = 0;
-        size_t out_len = 0;
-        size_t hint = 1;
-        int failed = 0;
-        while (hint != 0) {
-            size_t src_len = size - src_pos;
-            size_t dst_len = chunk_size;
-            hint = LZ4F_decompress(dctx, chunk, &dst_len,
-                                   data + src_pos, &src_len, NULL);
-            if (LZ4F_isError(hint)) {
-                tools_loge("LZ4 Decompression failed: %s\n", LZ4F_getErrorName(hint));
-                failed = 1;
-                break;
-            }
-            src_pos += src_len;
-            if (dst_len > (size_t)INT32_MAX - out_len) {
-                tools_loge("LZ4 output exceeds the supported 32-bit buffer size\n");
-                failed = 1;
-                break;
-            }
-            size_t required = out_len + dst_len;
-            if (required > out_cap) {
-                size_t new_cap = out_cap;
-                while (new_cap < required) {
-                    if (new_cap > (size_t)INT32_MAX / 2) {
-                        new_cap = (size_t)INT32_MAX;
-                        break;
-                    }
-                    new_cap *= 2;
-                }
-                if (new_cap < required) {
-                    failed = 1;
-                    break;
-                }
-                uint8_t *tmp = realloc(dst, new_cap);
-                if (!tmp) {
-                    failed = 1;
-                    break;
-                }
-                dst = tmp;
-                out_cap = new_cap;
-            }
-            if (dst_len) {
-                memcpy(dst + out_len, chunk, dst_len);
-                out_len += dst_len;
-            }
-            if (src_len == 0 && dst_len == 0 && hint != 0) {
-                tools_loge("Truncated or stalled LZ4 frame\n");
-                failed = 1;
-                break;
-            }
-            if (src_pos == size && hint != 0 && src_len == 0) {
-                tools_loge("Truncated LZ4 frame\n");
-                failed = 1;
-                break;
-            }
-        }
-
-        free(chunk);
-        LZ4F_freeDecompressionContext(dctx);
-        if (failed || hint != 0) {
-            free(dst);
-            return -1;
-        }
-        tools_logi("Decompressed: %zu bytes\n", out_len);
+        tools_logi("Decompressed: %zu bytes\n", producedSize);
         *out_data = dst;
-        *out_size = (uint32_t)out_len;
+        *out_size = (uint32_t)producedSize;
+        LZ4F_freeDecompressionContext(dctx);
         return 0;
     }
 
@@ -765,10 +560,7 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
         if (size < 4)
             goto not_lz4;
 
-        /* Legacy LZ4 block magic is stored little-endian; avoid an
-         * unaligned uint32_t load on 32-bit ARM userspace. */
-        static const uint8_t lz4_legacy_magic[4] = { 0x02, 0x21, 0x4c, 0x18 };
-        if (memcmp(p, lz4_legacy_magic, sizeof(lz4_legacy_magic)) != 0)
+        if (*(uint32_t *)p != LZ4_MAGIC)
             goto not_lz4;
 
         p += 4;
@@ -790,17 +582,19 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
         while (1) {
             uint32_t block_size;
 
-            if ((size_t)(end - p) < sizeof(block_size))
+            if (p + 4 > end)
                 break;
 
-            memcpy(&block_size, p, sizeof(block_size));
-            p += sizeof(block_size);
+            memcpy(&block_size, p, 4);
+            p += 4;
 
             if (block_size == 0)
                 break;
 
-            if (block_size > (uint32_t)LZ4_compressBound(LZ4_BLOCK_SIZE) ||
-                (size_t)(end - p) < (size_t)block_size)
+            if (block_size > LZ4_compressBound(LZ4_BLOCK_SIZE))
+                goto fail;
+
+            if (p + block_size > end)
                 goto fail;
 
             int decoded = LZ4_decompress_safe(
@@ -815,20 +609,10 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
 
             decoded_any = 1;
 
-            if ((size_t)decoded > (size_t)INT32_MAX - out_off)
-                goto fail;
-            size_t required = out_off + (size_t)decoded;
-            if (required > out_cap) {
-                size_t new_cap = out_cap;
-                while (new_cap < required) {
-                    if (new_cap > (size_t)INT32_MAX / 2) {
-                        new_cap = (size_t)INT32_MAX;
-                        break;
-                    }
+            if (out_off + (size_t)decoded > out_cap) {
+                size_t new_cap = out_cap * 2;
+                while (new_cap < out_off + (size_t)decoded)
                     new_cap *= 2;
-                }
-                if (new_cap < required)
-                    goto fail;
 
                 uint8_t *tmp = realloc(out, new_cap);
                 if (!tmp)
@@ -867,88 +651,27 @@ int auto_depress_to_mem(const uint8_t *data, size_t size, uint8_t **out_data, ui
     if (method == 5) { // BZIP2
         tools_logi("Detected BZIP2. Decompressing...\n");
 
-        bz_stream stream = {0};
-        stream.next_in = (char *)data;
-        stream.avail_in = (unsigned int)size;
-        int ret = BZ2_bzDecompressInit(&stream, 0, 0);
+        unsigned int dstCapacity = 64 * 1024 * 1024;
+        void *dst = malloc(dstCapacity);
+        if (!dst) {
+            tools_loge("Failed to allocate memory for BZIP2 decompression.\n");
+            return -1;
+        }
+
+        unsigned int producedSize = dstCapacity;
+        unsigned int consumedSize = (unsigned int)size;
+
+        int ret = BZ2_bzBuffToBuffDecompress((char *)dst, &producedSize, (char *)data, consumedSize, 0, 0);
+
         if (ret != BZ_OK) {
-            tools_loge("Cannot initialize BZIP2 decompression: %d\n", ret);
-            return -1;
-        }
-
-        const size_t chunk_size = 64 * 1024;
-        uint8_t *chunk = malloc(chunk_size);
-        size_t capacity = chunk_size;
-        uint8_t *dst = malloc(capacity);
-        if (!chunk || !dst) {
-            free(chunk);
-            free(dst);
-            BZ2_bzDecompressEnd(&stream);
-            tools_loge("Failed to allocate BZIP2 decompression buffers.\n");
-            return -1;
-        }
-
-        size_t produced_total = 0;
-        int failed = 0;
-        while (1) {
-            stream.next_out = (char *)chunk;
-            stream.avail_out = (unsigned int)chunk_size;
-            ret = BZ2_bzDecompress(&stream);
-            size_t produced = chunk_size - stream.avail_out;
-
-            if (produced > (size_t)INT32_MAX - produced_total) {
-                tools_loge("BZIP2 output exceeds the supported 32-bit kernel buffer size\n");
-                failed = 1;
-                break;
-            }
-
-            size_t required = produced_total + produced;
-            if (required > capacity) {
-                size_t new_capacity = capacity;
-                while (new_capacity < required) {
-                    if (new_capacity > (size_t)INT32_MAX / 2) {
-                        new_capacity = (size_t)INT32_MAX;
-                        break;
-                    }
-                    new_capacity *= 2;
-                }
-                if (new_capacity < required) {
-                    failed = 1;
-                    break;
-                }
-                uint8_t *tmp = realloc(dst, new_capacity);
-                if (!tmp) {
-                    failed = 1;
-                    break;
-                }
-                dst = tmp;
-                capacity = new_capacity;
-            }
-
-            if (produced) {
-                memcpy(dst + produced_total, chunk, produced);
-                produced_total = required;
-            }
-
-            if (ret == BZ_STREAM_END)
-                break;
-            if (ret != BZ_OK || (stream.avail_in == 0 && produced == 0)) {
-                tools_loge("BZIP2 decompression failed or input is truncated: %d\n", ret);
-                failed = 1;
-                break;
-            }
-        }
-
-        free(chunk);
-        BZ2_bzDecompressEnd(&stream);
-        if (failed || ret != BZ_STREAM_END) {
+            tools_loge(" BZIP2 Decompression failed with error code: %d\n", ret);
             free(dst);
             return -1;
         }
 
-        tools_logi(" BZIP2 Decompressed: %zu bytes\n", produced_total);
+        tools_logi(" BZIP2 Decompressed: %u bytes\n", producedSize);
         *out_data = dst;
-        *out_size = (uint32_t)produced_total;
+        *out_size = producedSize;
         return 0;
     }
 
@@ -999,80 +722,52 @@ int auto_depress(const uint8_t *data, size_t size, const char *out_path) {
     uint32_t out_size = 0;
     int rc = auto_depress_to_mem(data, size, &out, &out_size, NULL);
     if (rc) return rc;
-    rc = write_data_to_file(out_path, out, out_size);
+    write_data_to_file(out_path, out, out_size);
     free(out);
-    if (rc != 0) {
-        tools_loge("Failed to write decompressed kernel to %s: %s\n", out_path, strerror(errno));
-        return -1;
-    }
-    return 0;
-}
-
-/* Read a complete kernel segment without trusting unvalidated boot metadata. */
-static int read_boot_kernel_segment(const char *path, uint8_t **data_out, uint32_t *size_out)
-{
-    if (!path || !data_out || !size_out) return -1;
-    *data_out = NULL;
-    *size_out = 0;
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return -1;
-
-    struct boot_img_hdr hdr;
-    if (fread(&hdr, 1, sizeof(hdr), fp) != sizeof(hdr) ||
-        memcmp(hdr.magic, "ANDROID!", 8) != 0) {
-        tools_loge("Invalid or truncated Android boot image header\n");
-        fclose(fp);
-        return -2;
-    }
-
-    uint32_t header_version = hdr.unused[0];
-    uint32_t page = (header_version >= 3 && header_version <= 10) ? 4096 : hdr.page_size;
-    if (page < 512 || page > 65536 || (page & (page - 1)) ||
-        hdr.kernel_size < sizeof(compress_head)) {
-        tools_loge("Invalid boot image page size or undersized kernel segment\n");
-        fclose(fp);
-        return -2;
-    }
-    uint32_t offset = header_version >= 3 ? 4096 : page;
-    if (header_version > 10) offset = page;
-    if ((uint64_t)offset + hdr.kernel_size > (uint64_t)LONG_MAX) {
-        tools_loge("Kernel segment exceeds supported 32-bit file offsets\n");
-        fclose(fp);
-        return -2;
-    }
-    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return -1; }
-    long file_size = ftell(fp);
-    if (file_size < 0 || (uint64_t)offset + hdr.kernel_size > (uint64_t)file_size) {
-        tools_loge("Boot image kernel segment is truncated\n");
-        fclose(fp);
-        return -2;
-    }
-    if (fseek(fp, (long)offset, SEEK_SET) != 0) { fclose(fp); return -1; }
-
-    uint8_t *data = malloc(hdr.kernel_size);
-    if (!data) { fclose(fp); return -3; }
-    if (fread(data, 1, hdr.kernel_size, fp) != hdr.kernel_size) {
-        free(data);
-        fclose(fp);
-        tools_loge("Short read from boot image kernel segment\n");
-        return -2;
-    }
-    if (fclose(fp) != 0) { free(data); return -1; }
-    *data_out = data;
-    *size_out = hdr.kernel_size;
-    tools_logi("Kernel size: %u, header version: %u, offset: %u\n",
-               hdr.kernel_size, hdr.unused[0], offset);
     return 0;
 }
 
 int extract_kernel(const char *bootimg_path) {
-    uint8_t *kernel_data = NULL;
-    uint32_t kernel_size = 0;
-    int rc = read_boot_kernel_segment(bootimg_path, &kernel_data, &kernel_size);
-    if (rc != 0) return rc;
-    rc = auto_depress(kernel_data, kernel_size, "kernel");
+    FILE *fp = fopen(bootimg_path, "rb");
+    if (!fp) {
+        tools_logi("Error: Cannot open %s\n", bootimg_path);
+        return -1;
+    }
+    
+    struct boot_img_hdr hdr;
+    fread(&hdr, sizeof(hdr), 1, fp);
+
+    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
+        tools_logi("Error: Invalid boot image magic.\n");
+        fclose(fp);
+        return -2;
+    }
+
+    uint32_t page_size = hdr.page_size;
+    uint32_t kernel_offset = page_size; // Kernel starts after the first page
+    if (hdr.unused[0] >= 3) {
+        kernel_offset = 4096;
+    }
+    if (hdr.unused[0] > 10) {
+        kernel_offset = page_size;
+    }
+
+    tools_logi("Kernel size: %d,Header Version: %d, Offset: %d\n", hdr.kernel_size, hdr.unused[0], kernel_offset);
+
+    uint8_t *kernel_data = malloc(hdr.kernel_size);
+    if (!kernel_data) {
+        fclose(fp);
+        return -3;
+    }
+
+    fseek(fp, kernel_offset, SEEK_SET);
+    fread(kernel_data, 1, hdr.kernel_size, fp);
+    fclose(fp);
+
+    int res = auto_depress(kernel_data, hdr.kernel_size, "kernel");
+
     free(kernel_data);
-    return rc;
+    return res;
 }
 
 int detect_compress_method(compress_head data) {
@@ -1119,10 +814,7 @@ static int file_range_equal(const char *a_path, uint64_t a_offset, const char *b
     uint8_t *b_buf = malloc(chunk);
     FILE *a = fopen(a_path, "rb");
     FILE *b = fopen(b_path, "rb");
-    if (!a_buf || !b_buf || !a || !b ||
-        a_offset > (uint64_t)LONG_MAX || b_offset > (uint64_t)LONG_MAX ||
-        size > (uint64_t)LONG_MAX - a_offset ||
-        size > (uint64_t)LONG_MAX - b_offset) goto out;
+    if (!a_buf || !b_buf || !a || !b) goto out;
     if (fseek(a, (long)a_offset, SEEK_SET) != 0 || fseek(b, (long)b_offset, SEEK_SET) != 0) goto out;
     for (uint64_t done = 0; done < size; done += chunk) {
         size_t n = (size - done) < chunk ? (size_t)(size - done) : chunk;
@@ -1170,12 +862,7 @@ static int avb_preserve_metadata(const char *orig_path, uint64_t orig_offset, co
             rc = 0;
         }
     }
-    if (rc == 0 && fflush(out) != 0) {
-        rc = -1;
-    }
-    if (fclose(out) != 0) {
-        rc = -1;
-    }
+    fclose(out);
 
     if (rc) {
         tools_loge("Cannot update the AVB footer of %s\n", out_path);
@@ -1340,9 +1027,6 @@ static int write_zero_bytes(FILE *fp, long count)
 
 static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *orig_algo_out)
 {
-    if (!path || !has_avb_out || !orig_algo_out)
-        return -1;
-
     *has_avb_out = 0;
     *orig_algo_out = AVB_ALGO_AUTO;
     FILE *fp = fopen(path, "rb");
@@ -1352,11 +1036,6 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
         return -1;
     }
     long total = ftell(fp);
-    if (total < 0) {
-        fclose(fp);
-        return -1;
-    }
-
     struct avb_footer ft;
     if (total >= (long)sizeof(ft) &&
         fseek(fp, total - (long)sizeof(ft), SEEK_SET) == 0 &&
@@ -1367,9 +1046,7 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
         uint64_t vb_sz = avb_read_be64(ft.vbmeta_size);
         uint8_t hdr32[32];
         if (vb_sz >= AVB_VBMETA_MIN_SIZE &&
-            vb_off <= (uint64_t)(total - (long)sizeof(ft)) &&
-            vb_sz <= (uint64_t)(total - (long)sizeof(ft)) - vb_off &&
-            vb_off <= (uint64_t)LONG_MAX - 32u &&
+            vb_off + 32 <= (uint64_t)(total - (long)sizeof(ft)) &&
             fseek(fp, (long)vb_off, SEEK_SET) == 0 &&
             fread(hdr32, 1, sizeof(hdr32), fp) == sizeof(hdr32) &&
             memcmp(hdr32, "AVB0", 4) == 0) {
@@ -1378,8 +1055,7 @@ static int probe_bootimg_avb(const char *path, int *has_avb_out, avb_algo_t *ori
             *orig_algo_out = (avb_algo_t)a;
         }
     }
-    if (fclose(fp) != 0)
-        return -1;
+    fclose(fp);
     return 0;
 }
 
@@ -1454,8 +1130,8 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                               const bootsign_opts_t *sign_opts) {
     tools_logi(" Starting automatic repack...\n");
 
-    if (!new_kernel || new_kernel_size == 0 || new_kernel_size > (uint32_t)INT32_MAX) {
-        tools_loge("repack requires a non-empty kernel image within the supported 32-bit buffer size\n");
+    if (!new_kernel || new_kernel_size == 0) {
+        tools_loge("repack requires a non-empty kernel image\n");
         return -1;
     }
 
@@ -1477,31 +1153,18 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     struct boot_img_hdr hdr;
     struct avb_footer avb;
     uint32_t extracted_size = 0;
-    if (fread(&hdr, 1, sizeof(hdr), f_orig) != sizeof(hdr) ||
-        memcmp(hdr.magic, "ANDROID!", 8) != 0) {
-        tools_loge("Not a valid or complete Android boot image header.\n");
+    fread(&hdr, sizeof(hdr), 1, f_orig);
+
+    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
+        tools_logi("Not a valid Android Boot Image.\n");
         fclose(f_orig);
         bootsign_free(sign_mat);
         avbsign_free_key(avb_key);
         return -2;
     }
 
-    if (fseek(f_orig, 0, SEEK_END) != 0) {
-        tools_loge("Cannot seek to end of original boot image.\n");
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -2;
-    }
+    fseek(f_orig, 0, SEEK_END);
     long total_size = ftell(f_orig);
-    if (total_size < 0 || (uint64_t)total_size > (uint64_t)INT32_MAX ||
-        (uint64_t)total_size > (uint64_t)LONG_MAX) {
-        tools_loge("Original boot image size is invalid or exceeds 32-bit repack limits.\n");
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -2;
-    }
     long orig_total_size = total_size;
 
     // The AVB footer is the last sizeof(avb) bytes of the image.  Without its
@@ -1522,44 +1185,15 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     }
 
     uint32_t header_ver = hdr.unused[0];
-    if (header_ver > 10) { header_ver = 0; extracted_size = hdr.unused[0]; }
+    if (header_ver > 10){header_ver = 0;extracted_size = hdr.unused[0];}
     uint32_t page_size = (header_ver >= 3) ? 4096 : hdr.page_size;
-    uint32_t fmt_size = (header_ver >= 3) ? hdr.kernel_addr : hdr.ramdisk_size;
+    uint32_t fmt_size =  (header_ver >= 3) ? hdr.kernel_addr : hdr.ramdisk_size;
 
-    if (page_size < 512 || page_size > 65536 || (page_size & (page_size - 1)) ||
-        hdr.kernel_size < sizeof(compress_head) || (uint64_t)page_size + hdr.kernel_size > (uint64_t)total_size ||
-        hdr.kernel_size > (uint32_t)(INT32_MAX - (int32_t)page_size)) {
-        tools_loge("Invalid or truncated boot image kernel segment/page size.\n");
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -2;
-    }
-    if (fseek(f_orig, (long)page_size, SEEK_SET) != 0) {
-        tools_loge("Cannot seek to original kernel segment.\n");
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -2;
-    }
-
-    tools_logi("Header Version: %u, Page Size: %u, fmt_size: %u\n", header_ver, page_size, fmt_size);
+    tools_logi("Header Version: %u, Page Size: %u, fmt_size: %u\n", header_ver, page_size,fmt_size);
 
     uint8_t *old_k_full = malloc(hdr.kernel_size);
-    if (!old_k_full) {
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -3;
-    }
-    if (fread(old_k_full, 1, hdr.kernel_size, f_orig) != hdr.kernel_size) {
-        tools_loge("Short read from original boot image kernel segment.\n");
-        free(old_k_full);
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -2;
-    }
+    fseek(f_orig, page_size, SEEK_SET);
+    fread(old_k_full, 1, hdr.kernel_size, f_orig);
 
     uint8_t *extracted_dtb = NULL;
     uint32_t dtb_size = 0;
@@ -1583,16 +1217,8 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (header_ver < 3) {
             int dtb_off = find_dtb_offset(old_k_full, hdr.kernel_size);
             if (dtb_off > 0) {
-                dtb_size = hdr.kernel_size - (uint32_t)dtb_off;
+                dtb_size = hdr.kernel_size - dtb_off;
                 extracted_dtb = malloc(dtb_size);
-                if (!extracted_dtb) {
-                    tools_loge("Failed to allocate %u bytes for the extracted DTB\n", dtb_size);
-                    free(old_k_full);
-                    fclose(f_orig);
-                    bootsign_free(sign_mat);
-                    avbsign_free_key(avb_key);
-                    return -3;
-                }
                 memcpy(extracted_dtb, old_k_full + dtb_off, dtb_size);
                 tools_logi("Detected DTB appended to kernel. Size: %u\n", dtb_size);
             }
@@ -1606,29 +1232,23 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         final_k_buf = raw_k_buf;
         final_k_size = raw_k_size;
 
-        if (method == 1 || method == 2 || method == 3) {
-            int compress_rc = -1;
-            if (method == 1) {
-                tools_logi("Compressing new kernel with GZIP...\n");
-                compress_rc = compress_gzip(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size);
-            } else if (method == 2) {
-                tools_logi("Compressing new kernel with LZ4...\n");
-                compress_rc = compress_lz4(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head);
-            } else {
-                tools_logi("Compressing new kernel with LZ4 Legacy...\n");
-                compress_rc = compress_lz4_le(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head);
+        if (method == 1) {
+            tools_logi("Compressing new kernel with GZIP...\n");
+            if (compress_gzip(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size) == 0) {
+                final_k_buf = compressed_buf;
             }
-            if (compress_rc != 0 || !compressed_buf || final_k_size == 0) {
-                tools_loge("Failed to recompress kernel using original compression format (method %d, error %d)\n",
-                           method, compress_rc);
-                free(compressed_buf);
-                if (extracted_dtb) free(extracted_dtb);
-                fclose(f_orig);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
-                return -1;
+        }
+        if (method == 2) {
+            tools_logi("Compressing new kernel with LZ4...\n");
+            if (compress_lz4(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head) == 0) {
+                final_k_buf = compressed_buf;
             }
-            final_k_buf = compressed_buf;
+        }
+        if (method == 3) {
+            tools_logi("Compressing new kernel with LZ4 Legacy...\n");
+            if (compress_lz4_le(raw_k_buf, raw_k_size, &compressed_buf, &final_k_size, k_head) == 0) {
+                final_k_buf = compressed_buf;
+            }
         }
         if (method == 4) {
             tools_logi(" Kernel uses zstd, we have not supported it yet, please report to dev\n");
@@ -1642,24 +1262,8 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (method == 5) { // BZIP2
             tools_logi(" Compressing new kernel with BZIP2 (Level 9)...\n");
 
-            /*
-             * bzip2's documented destination bound is source + 1% + 600.
-             * Compute it in 64 bits: the previous float-to-unsigned conversion
-             * could wrap on 32-bit userspace for large kernels.
-             */
-            uint64_t max_out_size64 = (uint64_t)raw_k_size +
-                                      (uint64_t)raw_k_size / 100u + 601u;
-            if (max_out_size64 > (uint64_t)INT32_MAX ||
-                max_out_size64 > (uint64_t)UINT_MAX) {
-                tools_loge("BZIP2 output bound exceeds the supported 32-bit buffer size\n");
-                if (extracted_dtb) free(extracted_dtb);
-                fclose(f_orig);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
-                return -1;
-            }
-            unsigned int max_out_size = (unsigned int)max_out_size64;
-            compressed_buf = (uint8_t *)malloc((size_t)max_out_size);
+            unsigned int max_out_size = (unsigned int)(raw_k_size * 1.01) + 600;
+            compressed_buf = (uint8_t *)malloc(max_out_size);
             if (!compressed_buf) {
                 if (extracted_dtb) free(extracted_dtb);
                 fclose(f_orig);
@@ -1705,27 +1309,12 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     }
     tools_logi("Final kernel size after compression (if applied): %u bytes\n", final_k_size);
-    if (final_k_size == 0 || final_k_size > (uint32_t)INT32_MAX ||
-        dtb_size > (uint32_t)INT32_MAX - final_k_size ||
-        final_k_size + dtb_size > (uint32_t)INT32_MAX - (page_size - 1) ||
-        fmt_size > (uint32_t)INT32_MAX - (page_size - 1)) {
-        tools_loge("Repacked kernel or boot section size exceeds supported 32-bit alignment limits\n");
-        if (compressed_buf && compressed_buf != old_k_full) free(compressed_buf);
-        if (old_k_full) free(old_k_full);
-        if (extracted_dtb) free(extracted_dtb);
-        fclose(f_orig);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -1;
-    }
-
     uint32_t old_k_aligned = ALIGN(hdr.kernel_size, page_size);
     uint32_t rest_data_offset = page_size + old_k_aligned;
-    uint32_t rest_data_size = (total_size > (long)rest_data_offset) ?
-                              (uint32_t)(total_size - (long)rest_data_offset) : 0;
+    uint32_t rest_data_size = (total_size > rest_data_offset) ? (total_size - rest_data_offset) : 0;
     hdr.kernel_size = final_k_size + dtb_size;
     uint32_t new_k_total_aligned = ALIGN(hdr.kernel_size, page_size);
-    uint32_t checksum_aligned = ALIGN(fmt_size, page_size);
+    uint32_t checksum_aligned = ALIGN(fmt_size , page_size);
     uint32_t footer_reserve = has_avb ? (uint32_t)sizeof(avb) : 0;
 
     /*
@@ -1765,28 +1354,13 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                    fread(magic, 1, sizeof(magic), f_orig) != sizeof(magic) ||
                    memcmp(magic, "AVB0", sizeof(magic)) != 0) {
             err = "AVB vbmeta_offset does not point at a vbmeta image";
-        } else if (old_image_size > (uint64_t)INT32_MAX ||
-                   old_vbmeta_offset > (uint64_t)INT32_MAX) {
-            err = "AVB image_size or vbmeta_offset exceeds the supported 32-bit file range";
         } else {
-            uint64_t delta_abs = delta < 0 ? (uint64_t)(-delta) : (uint64_t)delta;
-            if (delta < 0 && (old_image_size < delta_abs || old_vbmeta_offset < delta_abs)) {
-                err = "Repacking would underflow AVB image offsets";
-            } else if (delta > 0 &&
-                       (old_image_size > UINT64_MAX - delta_abs ||
-                        old_vbmeta_offset > UINT64_MAX - delta_abs)) {
-                err = "Repacking would overflow AVB image offsets";
-            } else {
-                new_image_size = delta < 0 ? old_image_size - delta_abs : old_image_size + delta_abs;
-                new_vbmeta_offset = delta < 0 ? old_vbmeta_offset - delta_abs : old_vbmeta_offset + delta_abs;
-                if (new_image_size > (uint64_t)INT32_MAX ||
-                    new_vbmeta_offset > (uint64_t)LONG_MAX) {
-                    err = "Repacked AVB metadata exceeds the supported 32-bit file range";
-                } else if (new_image_size < (uint64_t)page_size + new_k_total_aligned) {
-                    err = "AVB image_size would not cover the repacked kernel";
-                } else if (new_vbmeta_offset < new_image_size) {
-                    err = "AVB vbmeta_offset would precede the repacked image";
-                }
+            new_image_size = (uint64_t)((int64_t)old_image_size + delta);
+            new_vbmeta_offset = (uint64_t)((int64_t)old_vbmeta_offset + delta);
+            if (new_image_size < (uint64_t)page_size + new_k_total_aligned) {
+                err = "AVB image_size would not cover the repacked kernel";
+            } else if (new_vbmeta_offset < new_image_size) {
+                err = "AVB vbmeta_offset would precede the repacked image";
             }
         }
 
@@ -1832,18 +1406,15 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             if (extracted_dtb) free(extracted_dtb);
             fclose(f_orig);
             bootsign_free(sign_mat);
-            avbsign_free_key(avb_key);
             return -3;
         }
-        if (fseek(f_orig, (long)rest_data_offset, SEEK_SET) != 0 ||
-            fread(rest_buf_tmp, 1, tail_read_size, f_orig) != tail_read_size) {
-            tools_loge("Failed to seek to or read the remaining boot image payload\n");
+        fseek(f_orig, rest_data_offset, SEEK_SET);
+        if (fread(rest_buf_tmp, 1, tail_read_size, f_orig) != tail_read_size) {
             free(rest_buf_tmp);
             if (compressed_buf) free(compressed_buf);
             if (extracted_dtb) free(extracted_dtb);
             fclose(f_orig);
             bootsign_free(sign_mat);
-            avbsign_free_key(avb_key);
             return -3;
         }
 
@@ -1902,7 +1473,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                     if (extracted_dtb) free(extracted_dtb);
                     fclose(f_orig);
                     bootsign_free(sign_mat);
-                    avbsign_free_key(avb_key);
                     return -3;
                 }
                 memcpy(tail_buf, rest_buf_tmp + trailer_start, tail_data_len);
@@ -1935,7 +1505,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (extracted_dtb) free(extracted_dtb);
                 fclose(f_orig);
                 bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
                 return -3;
             }
             memcpy(rest_buf, rest_buf_tmp, rest_buf_offset);
@@ -1946,17 +1515,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     } else {
         rest_data_size = 0;
     }
-    if (fclose(f_orig) != 0) {
-        tools_loge("Failed closing original boot image %s after reading payload\n", orig_boot_path);
-        if (compressed_buf) free(compressed_buf);
-        if (extracted_dtb) free(extracted_dtb);
-        if (rest_buf) free(rest_buf);
-        if (tail_buf) free(tail_buf);
-        free(orig_vbmeta);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -3;
-    }
+    fclose(f_orig);
 
     // Keep the original image size unless the repacked kernel, non-zero tail,
     // full AVB metadata (including trailing zeros), pinned trailer, or AVB footer needs more room.
@@ -1965,17 +1524,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         min_content_end = new_vbmeta_offset + old_vbmeta_size;
     }
     uint64_t min_total_size = min_content_end + (uint64_t)tail_reserve + (uint64_t)footer_reserve;
-    if (min_total_size > (uint64_t)INT32_MAX - (uint64_t)(page_size - 1)) {
-        tools_loge("Repacked boot image exceeds the supported 32-bit file size\n");
-        if (compressed_buf) free(compressed_buf);
-        if (extracted_dtb) free(extracted_dtb);
-        if (rest_buf) free(rest_buf);
-        if (tail_buf) free(tail_buf);
-        free(orig_vbmeta);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -1;
-    }
     if (min_total_size > (uint64_t)total_size) {
         total_size = (long)ALIGN(min_total_size, (uint64_t)page_size);
         tools_logi("Tail no longer fits, growing image to %ld bytes\n", total_size);
@@ -2075,44 +1623,28 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         if (extracted_dtb) free(extracted_dtb);
         if (rest_buf) free(rest_buf);
         if (tail_buf) free(tail_buf);
-        free(orig_vbmeta);
         bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
         return -4;
     }
 
-    int output_write_failed = 0;
-    if (fwrite(&hdr, 1, sizeof(hdr), f_out) != sizeof(hdr) ||
-        fseek(f_out, (long)page_size, SEEK_SET) != 0 ||
-        fwrite(final_k_buf, 1, final_k_size, f_out) != final_k_size ||
-        (extracted_dtb && fwrite(extracted_dtb, 1, dtb_size, f_out) != dtb_size)) {
-        output_write_failed = 1;
+    fwrite(&hdr, sizeof(hdr), 1, f_out);
+    fseek(f_out, page_size, SEEK_SET);
+
+    fwrite(final_k_buf, 1, final_k_size, f_out);
+    if (extracted_dtb) {
+        fwrite(extracted_dtb, 1, dtb_size, f_out);
     }
-    tools_logi("dtb_size=%u\n", dtb_size);
+    tools_logi("dtb_size=%d\n",dtb_size);
 
     // A seek alone does not extend the file when nothing follows the kernel.
-    if (!output_write_failed && new_k_total_aligned > hdr.kernel_size) {
-        if (fseek(f_out, (long)(page_size + new_k_total_aligned - 1), SEEK_SET) != 0 ||
-            fputc(0, f_out) == EOF) {
-            output_write_failed = 1;
-        }
+    if (new_k_total_aligned > hdr.kernel_size) {
+        fseek(f_out, page_size + new_k_total_aligned - 1, SEEK_SET);
+        fputc(0, f_out);
     }
 
-    if (!output_write_failed && rest_buf &&
-        fwrite(rest_buf, 1, rest_data_size, f_out) != rest_data_size) {
-        output_write_failed = 1;
-    }
-    if (output_write_failed || fflush(f_out) != 0) {
-        tools_loge("Failed writing repacked boot image payload to %s\n", out_boot_path);
-        fclose(f_out);
-        if (compressed_buf) free(compressed_buf);
-        if (extracted_dtb) free(extracted_dtb);
-        if (rest_buf) free(rest_buf);
-        if (tail_buf) free(tail_buf);
-        free(orig_vbmeta);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -4;
+    if (rest_buf) {
+        // write exactly the rest data; any slack up to total_size is zero-padded below
+        fwrite(rest_buf, 1, rest_data_size, f_out);
     }
 
     int footer_written = 0;
@@ -2124,18 +1656,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
 
     if (sign_mat) {
         long current_pos = ftell(f_out);
-        if (current_pos < 0) {
-            tools_loge("Cannot determine output position before BootSignature padding\n");
-            fclose(f_out);
-            if (compressed_buf) free(compressed_buf);
-            if (extracted_dtb) free(extracted_dtb);
-            if (rest_buf) free(rest_buf);
-            if (tail_buf) free(tail_buf);
-            free(orig_vbmeta);
-            bootsign_free(sign_mat);
-            avbsign_free_key(avb_key);
-            return -4;
-        }
         if ((uint64_t)current_pos < signed_payload_end) {
             if (write_zero_bytes(f_out, (long)(signed_payload_end - (uint64_t)current_pos)) != 0) {
                 fclose(f_out);
@@ -2152,17 +1672,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
     } else if (avb_key) {
         /* Pad payload cleanly up to new_vbmeta_offset before hashing & writing new AVB0 */
         long current_pos = ftell(f_out);
-        if (current_pos < 0) {
-            tools_loge("Cannot determine output position before AVB padding\n");
-            fclose(f_out);
-            if (compressed_buf) free(compressed_buf);
-            if (extracted_dtb) free(extracted_dtb);
-            if (rest_buf) free(rest_buf);
-            if (tail_buf) free(tail_buf);
-            free(orig_vbmeta);
-            avbsign_free_key(avb_key);
-            return -4;
-        }
         if ((uint64_t)current_pos > new_image_size) {
             tools_loge("Repacked payload (%ld) exceeds AVB image_size (%llu)\n",
                        current_pos, (unsigned long long)new_image_size);
@@ -2189,18 +1698,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     } else {
         long current_pos = ftell(f_out);
-        if (current_pos < 0) {
-            tools_loge("Cannot determine output position before tail padding\n");
-            fclose(f_out);
-            if (compressed_buf) free(compressed_buf);
-            if (extracted_dtb) free(extracted_dtb);
-            if (rest_buf) free(rest_buf);
-            if (tail_buf) free(tail_buf);
-            free(orig_vbmeta);
-            bootsign_free(sign_mat);
-            avbsign_free_key(avb_key);
-            return -4;
-        }
         long footer_pos = total_size - (long)footer_reserve;
         long tail_pos = footer_pos - (long)tail_reserve;
         if (current_pos <= tail_pos) {
@@ -2210,64 +1707,25 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 if (extracted_dtb) free(extracted_dtb);
                 if (rest_buf) free(rest_buf);
                 if (tail_buf) free(tail_buf);
-                free(orig_vbmeta);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
                 return -4;
             }
-            if (tail_buf && tail_data_len > 0 &&
-                fwrite(tail_buf, 1, tail_data_len, f_out) != tail_data_len) {
-                tools_loge("Failed writing preserved boot image tail trailer\n");
-                fclose(f_out);
-                if (compressed_buf) free(compressed_buf);
-                if (extracted_dtb) free(extracted_dtb);
-                if (rest_buf) free(rest_buf);
-                free(tail_buf);
-                free(orig_vbmeta);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
-                return -4;
+            if (tail_buf && tail_data_len > 0) {
+                fwrite(tail_buf, 1, tail_data_len, f_out);
             }
             long post_tail_pos = ftell(f_out);
-            if (post_tail_pos < 0) {
-                tools_loge("Failed to determine output boot image position\n");
-                fclose(f_out);
-                if (compressed_buf) free(compressed_buf);
-                if (extracted_dtb) free(extracted_dtb);
-                if (rest_buf) free(rest_buf);
-                if (tail_buf) free(tail_buf);
-                free(orig_vbmeta);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
-                return -4;
-            }
             if (post_tail_pos < footer_pos && write_zero_bytes(f_out, footer_pos - post_tail_pos) != 0) {
                 fclose(f_out);
                 if (compressed_buf) free(compressed_buf);
                 if (extracted_dtb) free(extracted_dtb);
                 if (rest_buf) free(rest_buf);
                 if (tail_buf) free(tail_buf);
-                free(orig_vbmeta);
-                bootsign_free(sign_mat);
-                avbsign_free_key(avb_key);
                 return -4;
             }
             if (has_avb) {
                 // Footer of the original image, copied byte for byte.  Its pointers are
                 // rewritten below, once the metadata is confirmed to be intact at its
                 // new offset.
-                if (fwrite(&avb, 1, sizeof(avb), f_out) != sizeof(avb)) {
-                    tools_loge("Failed writing preserved AVB footer\n");
-                    fclose(f_out);
-                    if (compressed_buf) free(compressed_buf);
-                    if (extracted_dtb) free(extracted_dtb);
-                    if (rest_buf) free(rest_buf);
-                    if (tail_buf) free(tail_buf);
-                    free(orig_vbmeta);
-                    bootsign_free(sign_mat);
-                    avbsign_free_key(avb_key);
-                    return -4;
-                }
+                fwrite(&avb, 1, sizeof(avb), f_out);
                 footer_written = 1;
             }
         } else {
@@ -2277,17 +1735,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         }
     }
 
-    if (fclose(f_out) != 0) {
-        tools_loge("Failed closing repacked boot image %s\n", out_boot_path);
-        if (compressed_buf) free(compressed_buf);
-        if (extracted_dtb) free(extracted_dtb);
-        if (rest_buf) free(rest_buf);
-        if (tail_buf) free(tail_buf);
-        free(orig_vbmeta);
-        bootsign_free(sign_mat);
-        avbsign_free_key(avb_key);
-        return -4;
-    }
+    fclose(f_out);
     if (compressed_buf) free(compressed_buf);
     if (extracted_dtb) free(extracted_dtb);
     if (rest_buf) free(rest_buf);
@@ -2299,12 +1747,6 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
         int src = bootsign_v1_sign_file(sign_mat, out_boot_path, signed_payload_end, &sig_der, &sig_der_len);
         bootsign_free(sign_mat);
         if (src != 0) {
-            return -7;
-        }
-        if (signed_payload_end > (uint64_t)LONG_MAX ||
-            sig_der_len > (size_t)((uint64_t)INT32_MAX - signed_payload_end)) {
-            free(sig_der);
-            tools_loge("BootSignature exceeds the supported 32-bit output file range\n");
             return -7;
         }
         FILE *f_sig = fopen(out_boot_path, "r+b");
@@ -2325,11 +1767,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
                 return -7;
             }
         }
-        if (fclose(f_sig) != 0) {
-            free(sig_der);
-            tools_loge("Failed closing BootSignature-signed image %s\n", out_boot_path);
-            return -7;
-        }
+        fclose(f_sig);
         free(sig_der);
         tools_logi("- Signed boot image with BootSignature v1 at offset %llu (%zu bytes)\n",
                    (unsigned long long)signed_payload_end, sig_der_len);
@@ -2347,44 +1785,10 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             return -7;
         }
 
+        uint64_t min_final = ALIGN(new_vbmeta_offset + (uint64_t)new_vbmeta_size + AVB_FOOTER_SIZE, (uint64_t)page_size);
         uint64_t final_total = (uint64_t)orig_total_size;
-        uint64_t vbmeta_end = 0;
-        uint64_t footer_end = 0;
-        if (new_vbmeta_offset > UINT64_MAX - (uint64_t)new_vbmeta_size) {
-            tools_loge("New AVB0 offset/size overflows the supported file range\n");
-            free(new_vbmeta);
-            return -6;
-        }
-        vbmeta_end = new_vbmeta_offset + (uint64_t)new_vbmeta_size;
-        if (vbmeta_end > UINT64_MAX - AVB_FOOTER_SIZE) {
-            tools_loge("New AVB footer offset overflows\n");
-            free(new_vbmeta);
-            return -6;
-        }
-        footer_end = vbmeta_end + AVB_FOOTER_SIZE;
-        if (new_vbmeta_offset > (uint64_t)LONG_MAX || footer_end > (uint64_t)INT32_MAX) {
-            tools_loge("New AVB metadata exceeds the supported 32-bit file offset range\n");
-            free(new_vbmeta);
-            return -6;
-        }
-        uint64_t min_final = footer_end;
-        uint64_t remainder = min_final % (uint64_t)page_size;
-        if (remainder != 0) {
-            uint64_t padding = (uint64_t)page_size - remainder;
-            if (min_final > UINT64_MAX - padding) {
-                tools_loge("Aligned AVB image size overflows\n");
-                free(new_vbmeta);
-                return -6;
-            }
-            min_final += padding;
-        }
-        if (min_final > (uint64_t)INT32_MAX) {
-            tools_loge("AVB image exceeds the supported 32-bit file size\n");
-            free(new_vbmeta);
-            return -6;
-        }
         if (has_avb) {
-            if (footer_end > final_total) {
+            if (new_vbmeta_offset + (uint64_t)new_vbmeta_size + AVB_FOOTER_SIZE > final_total) {
                 tools_loge("New AVB0 (%zu bytes at %llu) does not fit in partition image (%llu bytes)\n",
                            new_vbmeta_size, (unsigned long long)new_vbmeta_offset,
                            (unsigned long long)final_total);
@@ -2425,11 +1829,7 @@ int repack_bootimg_mem_signed(const char *orig_boot_path,
             tools_loge("Cannot write AVBf footer to %s\n", out_boot_path);
             return -7;
         }
-        if (fclose(f_avb) != 0) {
-            free(new_vbmeta);
-            tools_loge("Failed closing AVB-signed boot image %s\n", out_boot_path);
-            return -7;
-        }
+        fclose(f_avb);
         tools_logi("- Signed boot image with AVB 2.0 at offset %llu (%zu bytes, footer at %llu)\n",
                    (unsigned long long)new_vbmeta_offset, new_vbmeta_size, (unsigned long long)footer_off);
         free(new_vbmeta);
@@ -2471,34 +1871,16 @@ int repack_bootimg_signed(const char *orig_boot_path,
         tools_loge("Cannot open new kernel %s\n", new_kernel_path);
         return -3;
     }
-    if (fseek(f_new_k, 0, SEEK_END) != 0) {
-        fclose(f_new_k);
-        tools_loge("Cannot seek in new kernel %s\n", new_kernel_path);
-        return -3;
-    }
+    fseek(f_new_k, 0, SEEK_END);
     long raw_k_size = ftell(f_new_k);
-    if (raw_k_size <= 0 || (uint64_t)raw_k_size > UINT32_MAX ||
-        fseek(f_new_k, 0, SEEK_SET) != 0) {
-        fclose(f_new_k);
-        tools_loge("New kernel size is invalid or exceeds the supported 32-bit buffer size\n");
-        return -3;
-    }
-    uint8_t *raw_k_buf = malloc((size_t)raw_k_size);
+    fseek(f_new_k, 0, SEEK_SET);
+    uint8_t *raw_k_buf = malloc(raw_k_size);
     if (!raw_k_buf) {
         fclose(f_new_k);
         return -3;
     }
-    if (fread(raw_k_buf, 1, (size_t)raw_k_size, f_new_k) != (size_t)raw_k_size) {
-        free(raw_k_buf);
-        fclose(f_new_k);
-        tools_loge("Short read while loading new kernel %s\n", new_kernel_path);
-        return -3;
-    }
-    if (fclose(f_new_k) != 0) {
-        free(raw_k_buf);
-        tools_loge("Error closing new kernel %s\n", new_kernel_path);
-        return -3;
-    }
+    fread(raw_k_buf, 1, raw_k_size, f_new_k);
+    fclose(f_new_k);
 
     int rc = repack_bootimg_mem_signed(orig_boot_path, raw_k_buf, (uint32_t)raw_k_size, out_boot_path, sign_opts);
     free(raw_k_buf);
@@ -2545,22 +1927,49 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
         avbsign_free_key(probe_avb);
     }
 
-    uint8_t *compressed = NULL;
-    uint32_t compressed_size = 0;
-    int rc = read_boot_kernel_segment(bootimg_path, &compressed, &compressed_size);
-    if (rc != 0) {
-        set_log_enable(false);
-        return rc;
+    // read the compressed kernel segment from the boot image
+    FILE *fp = fopen(bootimg_path, "rb");
+    if (!fp) {
+        tools_loge("Cannot open %s\n", bootimg_path);
+        return -1;
     }
+
+    struct boot_img_hdr hdr;
+    fread(&hdr, sizeof(hdr), 1, fp);
+
+    if (memcmp(hdr.magic, "ANDROID!", 8) != 0) {
+        tools_loge("Invalid boot image magic.\n");
+        fclose(fp);
+        return -2;
+    }
+
+    uint32_t page_size = hdr.page_size;
+    uint32_t kernel_offset = page_size; // Kernel starts after the first page
+    if (hdr.unused[0] >= 3) {
+        kernel_offset = 4096;
+    }
+    if (hdr.unused[0] > 10) {
+        kernel_offset = page_size;
+    }
+
+    tools_logi("Kernel size: %u, Header Version: %u, Offset: %u\n", hdr.kernel_size, hdr.unused[0], kernel_offset);
+
+    uint8_t *compressed = malloc(hdr.kernel_size);
+    if (!compressed) {
+        fclose(fp);
+        return -3;
+    }
+    fseek(fp, kernel_offset, SEEK_SET);
+    fread(compressed, 1, hdr.kernel_size, fp);
+    fclose(fp);
 
     // decompress the kernel into memory
     uint8_t *raw = NULL;
     uint32_t raw_size = 0;
-    rc = auto_depress_to_mem(compressed, compressed_size, &raw, &raw_size, NULL);
+    int rc = auto_depress_to_mem(compressed, hdr.kernel_size, &raw, &raw_size, NULL);
     free(compressed);
     if (rc) {
         tools_loge("decompress kernel failed\n");
-        set_log_enable(false);
         return -4;
     }
 
@@ -2572,8 +1981,6 @@ int patch_bootimg_signed(const char *bootimg_path, const char *kpimg_path, const
     free(raw);
     if (rc) {
         tools_loge("patch kernel failed\n");
-        free(patched);
-        set_log_enable(false);
         return -5;
     }
 
@@ -2595,42 +2002,23 @@ int patch_bootimg(const char *bootimg_path, const char *kpimg_path, const char *
 }
 
 int cacluate_sha1(const char *file) {
-    if (!file) {
-        errno = EINVAL;
-        return -1;
-    }
-
     FILE *fp = fopen(file, "rb");
     if (!fp) {
         return -1;
     }
-
     SHA1_CTX ctx;
     sha1_init(&ctx);
 
-    enum { SHA1_READ_BUFFER_SIZE = 409600 };
-    uint8_t *buffer = malloc(SHA1_READ_BUFFER_SIZE);
-    if (!buffer) {
-        fclose(fp);
-        errno = ENOMEM;
-        return -1;
+    uint8_t *buffer = malloc(409600);
+    size_t bytesRead;
+    while ((bytesRead = fread(buffer, 1, sizeof(buffer), fp)) > 0) {
+        sha1_update(&ctx, buffer, bytesRead);
     }
-
-    size_t bytes_read;
-    while ((bytes_read = fread(buffer, 1, SHA1_READ_BUFFER_SIZE, fp)) > 0) {
-        sha1_update(&ctx, buffer, bytes_read);
-    }
-
-    int read_failed = ferror(fp);
-    int close_failed = fclose(fp) != 0;
-    free(buffer);
-    if (read_failed || close_failed) {
-        return -1;
-    }
-
+    fclose(fp);
     uint8_t hash[SHA1_BLOCK_SIZE];
     sha1_final(&ctx, hash);
-    for (int i = 0; i < 20; i++) {
+    free(buffer);
+    for (int i = 0; i < 20; i++) { 
         printf("%02x", hash[i]);
     }
     return 0;
