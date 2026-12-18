@@ -43,8 +43,7 @@ void update_kernel_file_img_len(kernel_file_t *kernel_file, int kimg_len, bool i
 {
     kernel_file->kimg_len = kimg_len;
     if (kernel_file->is_uncompressed_img) {
-        uint32_t stored_len = (uint32_t)(is_different_endian ? i32swp(kimg_len) : kimg_len);
-        memcpy(kernel_file->kfile + 16, &stored_len, sizeof(stored_len));
+        *(uint32_t *)(kernel_file->kfile + 16) = (uint32_t)(is_different_endian ? i32swp(kimg_len) : kimg_len);
         kernel_file->kfile_len = kimg_len + 20;
     } else {
         kernel_file->kfile_len = kimg_len;
@@ -132,14 +131,11 @@ const char *extra_type_str(extra_item_type extra_type)
 
 static bool header_backup_has_valid_primary_entry(const uint8_t *header_backup)
 {
-    uint32_t primary_entry;
-    memcpy(&primary_entry, header_backup, sizeof(primary_entry));
-    primary_entry = u32le(primary_entry);
+    uint32_t primary_entry = u32le(*(const uint32_t *)header_backup);
     if ((primary_entry & 0xFC000000) == 0x14000000) return true;
 
     if (!memcmp(header_backup, "MZ", 2)) {
-        memcpy(&primary_entry, header_backup + 4, sizeof(primary_entry));
-        primary_entry = u32le(primary_entry);
+        primary_entry = u32le(*(const uint32_t *)(header_backup + 4));
         if ((primary_entry & 0xFC000000) == 0x14000000) return true;
     }
 
@@ -255,15 +251,12 @@ void print_preset_info(preset_t *preset)
     bool is_android = header->config_flags & CONFIG_ANDROID;
     bool is_debug = header->config_flags & CONFIG_DEBUG;
     bool is_x86_64 = header->config_flags & CONFIG_FLAG_X86_64;
-    bool is_arm32 = header->config_flags & CONFIG_FLAG_ARM32;
-    const char *arch = is_x86_64 && is_arm32 ? "invalid" :
-                       is_x86_64 ? "x86_64" : is_arm32 ? "arm32" : "arm64";
 
     fprintf(stdout, INFO_KP_IMG_SESSION "\n");
     fprintf(stdout, "version=0x%x\n", ver_num);
     fprintf(stdout, "compile_time=%s\n", header->compile_time);
     fprintf(stdout, "config=%s,%s\n", is_android ? "android" : "linux", is_debug ? "debug" : "release");
-    fprintf(stdout, "arch=%s\n", arch);
+    fprintf(stdout, "arch=%s\n", is_x86_64 ? "x86_64" : "arm64");
     fprintf(stdout, "superkey=%s\n", setup->superkey);
 
     // todo: remove compat version
@@ -615,54 +608,6 @@ int patch_update_img_buf(const char *kimg, int kimg_len, const char *kpimg_path,
     if (!out_kimg || !out_kimg_len) tools_loge_exit("empty out kernel buffer\n");
     *out_kimg = NULL;
     *out_kimg_len = 0;
-    if (!kimg || kimg_len <= 0) {
-        tools_loge("empty kernel image buffer\n");
-        return -1;
-    }
-
-    /*
-     * Keep the architecture boundary fail-closed. The ARM32 zImage parser
-     * validates both the legacy magic and its A32 entry branch; a magic-only
-     * match must never enter the ARM64 Image parser or mutate the input.
-     */
-    if (is_arm32_zimage(kimg, kimg_len)) {
-        arm32_zimage_info_t arm32_info;
-        if (get_arm32_zimage_info(&arm32_info, kimg, kimg_len) != 0) {
-            tools_loge("invalid ARM32 zImage header or entry branch\n");
-            return -1;
-        }
-        tools_loge("valid ARM32 zImage detected (linked range 0x%08x-0x%08x, entry +0x%x); ARM32 patching is not integrated yet\n",
-                   arm32_info.start_address, arm32_info.end_address,
-                   arm32_info.entry_offset);
-        return -1;
-    }
-
-    /*
-     * The shared image patching path below currently understands ARM64 Image
-     * headers and AArch64 entry instructions only. Do not let an ARM32
-     * payload silently fall through this path and be treated as ARM64.
-     */
-    char *kpimg_probe = NULL;
-    int kpimg_probe_len = 0;
-    read_file(kpimg_path, &kpimg_probe, &kpimg_probe_len);
-    preset_t *kpimg_preset = get_preset(kpimg_probe, kpimg_probe_len);
-    if (kpimg_preset == (preset_t *)kpimg_probe) {
-        uint64_t flags = kpimg_preset->header.config_flags;
-        bool is_arm32 = (flags & CONFIG_FLAG_ARM32) != 0;
-        bool is_x86_64 = (flags & CONFIG_FLAG_X86_64) != 0;
-        free(kpimg_probe);
-        if (is_arm32 && is_x86_64) {
-            tools_loge("kpimg has conflicting architecture flags\n");
-            return -1;
-        }
-        if (is_arm32) {
-            tools_loge("ARM32 kpimg detected, but ARM32 image patching is not integrated yet\n");
-            return -1;
-        }
-    } else {
-        free(kpimg_probe);
-    }
-    *out_kimg_len = 0;
 
     patched_kimg_t pimg = { 0 };
     kernel_file_t kernel_file = { 0 };
@@ -891,8 +836,8 @@ int patch_update_img_buf(const char *kimg, int kimg_len, const char *kpimg_path,
     setup->kallsyms_lookup_name_offset =
         get_usable_symbol_offset_try(&kallsym, kallsym_kimg, ori_kimg_len, "kallsyms_lookup_name");
     if (setup->symbol_lookup_anchor_offset && setup->sprintf_offset) {
-        tools_logi("prefer runtime forward scan anchor for kallsyms_lookup_name: %s, offset: 0x%08llx\n",
-                   symbol_lookup_anchor_name, (unsigned long long)setup->symbol_lookup_anchor_offset);
+        tools_logi("prefer runtime forward scan anchor for kallsyms_lookup_name: %s, offset: 0x%08lx\n",
+                   symbol_lookup_anchor_name, (unsigned long)setup->symbol_lookup_anchor_offset);
     } else if (setup->kallsyms_lookup_name_offset) {
         tools_logi("fallback to direct kallsyms_lookup_name symbol\n");
     } else {
