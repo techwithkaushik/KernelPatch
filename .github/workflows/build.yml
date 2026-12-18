@@ -11,6 +11,7 @@ on:
       - "kernel/arch/arm/**"
       - "kernel/include/**"
       - "tools/**"
+      - "user/**"
       - "version"
   workflow_call:
   workflow_dispatch:
